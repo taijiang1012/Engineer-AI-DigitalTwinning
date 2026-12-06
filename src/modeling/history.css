@@ -1,0 +1,58 @@
+.m-change-history {
+  padding: 20px;
+  max-height: 70svh;
+  overflow: auto;
+  color: var(--a-text, #21334b);
+  background: var(--a-surface, #fff);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.m-change-history button { font: inherit; }
+.m-change-history button:focus-visible { outline: 3px solid var(--a-accent, #176382); outline-offset: 3px; }
+.m-change-history button:disabled { cursor: not-allowed; opacity: .55; }
+.ch-undo { padding: 15px; border: 1px solid var(--line, #dce3eb); border-radius: 9px; background: var(--a-fill, #f1f5f9); }
+.ch-undo-heading, .ch-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ch-undo-heading strong { font-size: 15px; }
+.ch-undo-heading p, .ch-undo-preview p { margin: 4px 0; }
+.ch-undo-heading p, .ch-helper, .ch-preview-label { color: var(--a-muted, #52667c); font-size: 13px; }
+.ch-undo-button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; padding: 8px 12px; border: 1px solid var(--a-accent, #176382); border-radius: 6px; background: var(--a-surface, #fff); color: var(--a-accent, #176382); }
+.ch-undo-button:hover:enabled, .ch-component:hover:enabled { background: var(--a-selected, #edf6fa); }
+.ch-undo-preview { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line, #dce3eb); }
+.ch-helper { margin: 12px 0 0; }
+.ch-list-heading { margin: 23px 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ch-list-heading h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; }
+.ch-list-heading > span { font-size: 12px; color: var(--a-muted, #52667c); }
+.ch-list { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.ch-entry { border: 1px solid var(--line, #dce3eb); border-radius: 8px; padding: 14px; overflow-wrap: anywhere; }
+.ch-entry.is-undo { border-left: 3px solid var(--a-accent, #176382); }
+.ch-entry h4 { margin: 0; font-size: 14px; line-height: 1.6; }
+.ch-entry-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.ch-revision { font-size: 12px; flex-shrink: 0; color: var(--a-muted, #52667c); background: var(--a-fill, #f1f5f9); border-radius: 4px; padding: 1px 6px; }
+.ch-component { min-height: 34px; display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 5px; background: transparent; color: var(--a-accent, #176382); text-align: left; }
+.ch-component svg { flex-shrink: 0; }
+.ch-attribution { display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 2px; color: var(--a-muted, #52667c); margin-top: 6px; font-size: 12px; }
+.ch-values { margin: 10px 0 0; display: grid; gap: 6px; }
+.ch-values > div { display: flex; justify-content: space-between; gap: 16px; padding-top: 6px; border-top: 1px solid var(--line, #dce3eb); }
+.ch-values dt { color: var(--a-muted, #52667c); font-size: 13px; }
+.ch-values dd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; margin: 0; font-variant-numeric: tabular-nums; font-size: 13px; }
+.ch-values dd svg, .ch-before { color: var(--a-muted, #52667c); }
+.ch-after { font-weight: 650; }
+.ch-values dd small { font-size: 12px; color: var(--a-muted, #52667c); }
+.ch-detail, .ch-confirmation { margin: 8px 0 0; font-size: 13px; }
+.ch-legacy { margin: 7px 0 0; font-size: 12px; color: var(--a-muted, #52667c); }
+.ch-confirmation { color: var(--a-muted, #52667c); }
+.ch-entry-time { margin-top: 10px; color: var(--a-muted, #52667c); font-size: 11px; }
+.ch-time-zone { margin-left: 7px; }
+.ch-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 14px; border: 1px dashed var(--line, #dce3eb); border-radius: 8px; text-align: center; color: var(--a-muted, #52667c); }
+.ch-empty strong { color: var(--a-text, #21334b); }
+.ch-empty p { margin: 0; font-size: 13px; max-width: 320px; }
+.ch-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+html[data-theme="dark"] .m-change-history { color: var(--a-text, #e0eaf5); background: var(--a-surface, #111d2e); }
+@media (max-width: 600px) {
+  .m-change-history { padding: 14px; }
+  .ch-undo-heading { flex-direction: column; }
+  .ch-undo-button { width: 100%; }
+  .ch-values > div { flex-direction: column; gap: 3px; }
+  .ch-values dd { justify-content: flex-start; }
+  .ch-entry-heading { flex-wrap: wrap; gap: 4px; }
+}

@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {solveBeam,beamReport} from '../src/modeling/beamFE';
+import {initialSession,transition,sessionKey} from '../src/modeling/engine';
+import {modelFingerprint,reportFreshness} from '../src/modeling/analysis';
+import {compatibleFindings} from '../src/modeling/ResultComparison';
+import {createProject,findProject,publishProject,publishedBridges,publicationIssue,sampleProjectInput} from '../src/projects/store';
+const L=12,b=.4,h=.8,E=30000,q=10,I=b*h**3/12;
+for(const support of ['pinned','cantilever','fixed'] as const){
+ const r=solveBeam({length:L,width:b,height:h,E,load:q,support,elements:20});
+ const expected=q*1000*L**4/(E*1e6*I)*(support==='pinned'?5/384:support==='cantilever'?1/8:1/384)*1000;
+ const actual=Math.max(...r.displacementMm.map(Math.abs));
+ assert.ok(Math.abs(actual/expected-1)<.00001,support+' deflection vs closed form');
+ assert.ok(Math.abs(r.reactionsKN.reduce((s,v)=>s+v,0)-q*L)<1e-6);
+ assert.ok(r.residual<1e-6);assert.equal(r.displacementMm[0],0);
+ if(support!=='cantilever')assert.equal(r.displacementMm.at(-1),0);
+}
+const a=solveBeam({length:L,width:b,height:h,E,load:q,support:'pinned',elements:20});
+const c=solveBeam({length:L,width:b,height:h*2,E,load:q,support:'pinned',elements:20});
+assert.ok(Math.abs(Math.min(...c.displacementMm)/Math.min(...a.displacementMm)-.125)<1e-7);
+assert.ok(Math.abs(c.stressMPa/a.stressMPa-.25)<1e-7);
+const expectedStress=q*1000*L**2/8*(h/2)/I/1e6;
+assert.ok(Math.abs(a.stressMPa/expectedStress-1)<.004);
+assert.throws(()=>solveBeam({length:L,width:0,height:h,E,load:q,support:'pinned',elements:20}));
+const memory=new Map<string,string>();
+Object.defineProperty(globalThis,'localStorage',{value:{getItem:(k:string)=>memory.get(k)||null,setItem:(k:string,v:string)=>memory.set(k,v),removeItem:(k:string)=>memory.delete(k)},configurable:true});
+const project=createProject(sampleProjectInput(),'Workflow test','parameters.json');
+assert.ok(findProject(project.id));assert.equal(publishedBridges().length,0);
+let session=JSON.parse(localStorage.getItem(sessionKey(project.id))!);
+while(session.status!=='completed'){
+ if(session.status==='idle')session=transition(session,{type:'start'});
+ else if(session.status==='needs_review')session=transition(session,{type:'confirm'});
+ else if(session.status==='paused')session=transition(session,{type:'resume'});
+ else session=transition(session,{type:'tick'});
+}
+const part=session.components.find((c:any)=>c.kind==='girder')!;
+const config={componentId:part.id,load:10,support:'pinned' as const,elements:20};
+assert.throws(()=>beamReport(session,config),/材料/);
+session=transition(session,{type:'confirm_material',id:part.id});
+const before=beamReport(session,config);assert.equal(reportFreshness(before,session).state,'current');
+const changed=transition(session,{type:'apply',id:part.id,parameters:{...part.parameters,height:part.parameters.height*1.2},source:'人工参数编辑'});
+assert.equal(reportFreshness(before,changed).state,'stale');
+assert.match(publicationIssue(changed,before),/重新分析/);
+const after=beamReport(changed,config);
+assert.equal(compatibleFindings(before,after).length,1);
+assert.equal(compatibleFindings(before,beamReport(changed,{...config,load:20})).length,0);
+assert.ok(after.analysis!.findings[0].actual!<before.analysis!.findings[0].actual!);
+localStorage.setItem(sessionKey(project.id),JSON.stringify(changed));
+publishProject(project.bridge,changed,after,-83.7,42.28);
+assert.equal(publishedBridges().length,1);
+assert.equal(publishedBridges()[0].id,project.id);
+assert.throws(()=>publishProject(project.bridge,changed,after,181,42));
+const newer=transition(changed,{type:'apply',id:part.id,parameters:{...changed.components.find((c:any)=>c.id===part.id)!.parameters,width:.9},source:'人工参数编辑'});
+localStorage.setItem(sessionKey(project.id),JSON.stringify(newer));
+assert.equal(publishedBridges().length,0,'Edits require republishing after new analysis');
+assert.throws(()=>createProject({components:[part,part]},'dup','x'));
+console.log('PASS: beam FE displacement/stress vs analytical solutions, force balance, stiffness scaling, JSON project import, material checks, stale results, same-case comparison, opt-in map publication and invalidation after edits.');

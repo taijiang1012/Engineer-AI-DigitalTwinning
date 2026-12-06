@@ -1,0 +1,46 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "vite/client",
+      "node"
+    ]
+  },
+  "include": [
+    "src/api/**/*.ts",
+    "src/phase1/**/*.ts",
+    "src/phase1/**/*.tsx",
+    "src/main.tsx",
+    "src/vite-env.d.ts",
+    "scripts/check-phase1.ts",
+    "src/phase2/**/*.tsx",
+    "scripts/check-phase2.ts",
+    "src/modeling/**/*.ts",
+    "src/modeling/**/*.tsx",
+    "scripts/check-modeling.ts",
+    "src/live/**/*.ts",
+    "src/live/**/*.tsx",
+    "scripts/check-live.ts",
+    "scripts/check-analysis.ts",
+    "scripts/check-analysis-assistant.ts",
+    "scripts/check-history.ts",
+    "src/task/**/*.ts",
+    "src/task/**/*.tsx",
+    "scripts/check-task-workflow.ts"
+  ]
+}

@@ -1,0 +1,264 @@
+{
+  "meta": {
+    "schema_version": "0.1",
+    "synthetic": true,
+    "note": "SYNTHETIC DEMO DATA - not a finite-element result, not real inspection data",
+    "locations_note": "Names, coordinates and attributes are illustrative placeholders; replace with FHWA NBI data for real use."
+  },
+  "summary": {
+    "bridges": 8,
+    "twins_available": 4,
+    "awaiting_review": 2,
+    "ai_workflows": 3
+  },
+  "bridges": [
+    {
+      "id": "SB-0001",
+      "name": "Broadway Bridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.2899,
+        "lon": -83.7357,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Concrete arch",
+      "total_length_m": 151,
+      "year_built": 2004,
+      "status": "normal",
+      "condition_rating": 7,
+      "last_inspection": "2026-04-18",
+      "twin": {
+        "available": true,
+        "model_version": "v2.4",
+        "lod": 300,
+        "demo_job_id": null
+      },
+      "sensors": "online",
+      "open_alerts": 0,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0002",
+      "name": "Fuller Road Bridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.2866,
+        "lon": -83.7131,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Prestressed concrete girder (3 spans)",
+      "total_length_m": 90,
+      "year_built": 1987,
+      "status": "normal",
+      "condition_rating": 6,
+      "last_inspection": "2026-05-02",
+      "twin": {
+        "available": true,
+        "model_version": "v1.3",
+        "lod": 200,
+        "demo_job_id": "job-demo-0001"
+      },
+      "sensors": "online",
+      "open_alerts": 0,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0003",
+      "name": "Huron Parkway Bridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.2786,
+        "lon": -83.6848,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Steel girder",
+      "total_length_m": 110,
+      "year_built": 1996,
+      "status": "needs_inspection",
+      "condition_rating": 5,
+      "last_inspection": "2024-09-12",
+      "twin": {
+        "available": true,
+        "model_version": "v1.0",
+        "lod": 200,
+        "demo_job_id": null
+      },
+      "sensors": "partial",
+      "open_alerts": 1,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0004",
+      "name": "Washtenaw Avenue Bridge",
+      "waterway": "Malletts Creek",
+      "location": {
+        "lat": 42.2557,
+        "lon": -83.7061,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Concrete box girder",
+      "total_length_m": 64,
+      "year_built": 2011,
+      "status": "normal",
+      "condition_rating": 8,
+      "last_inspection": "2026-03-27",
+      "twin": {
+        "available": true,
+        "model_version": "v1.1",
+        "lod": 300,
+        "demo_job_id": null
+      },
+      "sensors": "online",
+      "open_alerts": 0,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0005",
+      "name": "Stadium Boulevard Bridge",
+      "waterway": "Rail corridor",
+      "location": {
+        "lat": 42.2655,
+        "lon": -83.744,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Steel girder",
+      "total_length_m": 72,
+      "year_built": 1978,
+      "status": "awaiting_review",
+      "condition_rating": 5,
+      "last_inspection": "2026-06-09",
+      "twin": null,
+      "sensors": "none",
+      "open_alerts": 1,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0006",
+      "name": "Dixboro Road Bridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.3036,
+        "lon": -83.6612,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Prestressed concrete girder",
+      "total_length_m": 58,
+      "year_built": 1992,
+      "status": "awaiting_review",
+      "condition_rating": 6,
+      "last_inspection": "2026-07-21",
+      "twin": null,
+      "sensors": "online",
+      "open_alerts": 1,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0007",
+      "name": "Argo Cascades Footbridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.295,
+        "lon": -83.738,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Steel truss (pedestrian)",
+      "total_length_m": 38,
+      "year_built": 2009,
+      "status": "no_model",
+      "condition_rating": 7,
+      "last_inspection": "2025-10-30",
+      "twin": null,
+      "sensors": "none",
+      "open_alerts": 0,
+      "synthetic": true
+    },
+    {
+      "id": "SB-0008",
+      "name": "Geddes Road Bridge",
+      "waterway": "Huron River",
+      "location": {
+        "lat": 42.291,
+        "lon": -83.7009,
+        "city": "Ann Arbor",
+        "state": "MI"
+      },
+      "structure_type": "Steel truss",
+      "total_length_m": 96,
+      "year_built": 1969,
+      "status": "no_model",
+      "condition_rating": 4,
+      "last_inspection": "2025-08-14",
+      "twin": null,
+      "sensors": "none",
+      "open_alerts": 0,
+      "synthetic": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "bridge_id": "SB-0005",
+      "status": "awaiting_review",
+      "title": "Possible spalling on pier cap, north face",
+      "confidence": 0.82,
+      "evidence": [
+        {
+          "type": "photo",
+          "ref": "demo-photo-0412-17"
+        }
+      ],
+      "model": "stub-vision-model",
+      "created": "2026-11-12T09:41:00Z",
+      "ai_generated": true
+    },
+    {
+      "id": "F-002",
+      "bridge_id": "SB-0006",
+      "status": "awaiting_review",
+      "title": "Deck strain trend deviates from previous inspection",
+      "confidence": 0.67,
+      "evidence": [
+        {
+          "type": "sensor",
+          "ref": "demo-strain-gauge-12"
+        }
+      ],
+      "model": "stub-trend-model",
+      "created": "2026-11-13T14:05:00Z",
+      "ai_generated": true
+    }
+  ],
+  "ai_workflows": [
+    {
+      "id": "wf-001",
+      "name": "Report parameter extraction",
+      "bridge_id": "SB-0005",
+      "status": "running",
+      "progress": 0.6,
+      "model": "stub-llm-v0"
+    },
+    {
+      "id": "wf-002",
+      "name": "Photo defect screening",
+      "bridge_id": "SB-0006",
+      "status": "running",
+      "progress": 0.35,
+      "model": "stub-vision-model"
+    },
+    {
+      "id": "wf-003",
+      "name": "Surrogate estimate refresh",
+      "bridge_id": "SB-0003",
+      "status": "queued",
+      "progress": 0.0,
+      "model": "stub-surrogate-v1"
+    }
+  ]
+}

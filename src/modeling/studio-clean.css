@@ -1,0 +1,453 @@
+/* One task at a time: model + AI in the center, a full-height inspector on the right. */
+.m-app.s-studio .m-header {
+  height: 72px;
+}
+.m-app.s-studio .m-project > span {
+  font-size: 0.8125rem;
+}
+.m-app.s-studio .sc-tools {
+  position: relative;
+}
+.sc-tools summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 0.875rem;
+}
+.sc-tools summary::-webkit-details-marker {
+  display: none;
+}
+.sc-tools > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 200px;
+  padding: 6px;
+  z-index: 30;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 12px 32px #0002;
+}
+.sc-tools button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 0.875rem;
+}
+.sc-tools button:hover {
+  background: #edf3f8;
+}
+html[data-theme="dark"] .sc-tools > div {
+  background: #132136;
+}
+html[data-theme="dark"] .sc-tools button:hover {
+  background: #23354d;
+}
+.m-app.s-studio .sc-view-nav {
+  min-height: 54px;
+  padding: 0 24px;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.m-app.s-studio .sc-view-nav button {
+  padding: 16px 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.m-app.s-studio .sc-view-nav button[aria-pressed="true"] {
+  border-bottom-color: #d4a900;
+  color: var(--ink);
+  font-weight: 600;
+}
+.m-app.s-studio .m-runbar {
+  min-height: 50px;
+  padding: 8px 24px;
+  gap: 14px;
+  background: transparent;
+}
+.m-app.s-studio .m-run-title {
+  gap: 10px;
+}
+.m-app.s-studio .m-run-actions .m-button {
+  padding: 6px 12px;
+  min-height: 34px;
+}
+.m-app.s-studio .s-workspace {
+  grid-template-columns: 220px minmax(320px, 1fr) 360px;
+  grid-template-rows: minmax(570px, calc(100svh - 238px));
+  gap: 16px;
+  padding: 16px 20px;
+  height: auto;
+}
+.m-app.s-studio .s-workspace > .m-center {
+  display: grid;
+  grid-template-rows: minmax(300px, 1fr) auto;
+  gap: 16px;
+  height: 100%;
+}
+.m-app.s-studio .s-workspace > .m-center > .m-viewport {
+  min-height: 0;
+  height: 100%;
+}
+.m-app.s-studio .s-workspace > .s-right-column {
+  display: block;
+  height: 100%;
+}
+.m-app.s-studio .s-right-column > .m-parameter-panel {
+  height: 100%;
+}
+.m-app.s-studio .s-workspace > .s-results {
+  display: none;
+}
+.m-app.s-studio .s-workspace[data-view="analysis"] {
+  display: block;
+  min-height: calc(100svh - 238px);
+}
+.m-app.s-studio
+  .s-workspace[data-view="analysis"]
+  > :is(.m-center, .m-tree-panel, .s-right-column) {
+  display: none;
+}
+.m-app.s-studio .s-workspace[data-view="analysis"] > .s-results {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.m-app.s-studio .m-panel-title {
+  min-height: 62px;
+  padding: 18px;
+}
+.m-app.s-studio .m-panel-title h2 {
+  font-size: 1rem;
+}
+.m-app.s-studio .m-tree-search {
+  padding: 14px 12px 8px;
+}
+.m-app.s-studio .s-input-issues {
+  margin: 8px 12px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.m-app.s-studio .s-input-issues summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 0;
+}
+.m-app.s-studio .m-tree-footer {
+  font-size: 0.8125rem;
+}
+.m-app.s-studio .m-viewport-top {
+  padding: 16px 18px;
+  border-bottom: 1px solid #cad6e2;
+}
+.m-app.s-studio .m-viewport-top .m-overline {
+  display: none;
+}
+.m-app.s-studio .m-viewport-bottom {
+  padding: 10px 16px;
+}
+.m-app.s-studio .m-selected-card {
+  display: none;
+}
+.m-app.s-studio .s-material-check {
+  padding: 0;
+  margin: 0 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.m-app.s-studio .s-material-check summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  padding: 0 0 12px;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.m-app.s-studio .s-material-check summary::-webkit-details-marker {
+  display: none;
+}
+.m-app.s-studio .s-material-check summary:after {
+  content: "展开";
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.m-app.s-studio .s-material-check[open] summary:after {
+  content: "收起";
+}
+.m-app.s-studio .s-material-check p {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  margin: 0 0 12px;
+}
+.m-app.s-studio .s-material-check > div {
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+}
+.m-app.s-studio .m-parameter-panel fieldset {
+  margin: 0;
+}
+.m-app.s-studio .m-field[hidden] {
+  display: none;
+}
+.m-app.s-studio .m-field {
+  min-height: 46px;
+  margin: 14px 0;
+}
+.m-app.s-studio .m-field small {
+  display: inline;
+  margin-left: 7px;
+}
+.m-app.s-studio .m-field input,
+.m-app.s-studio .m-material select {
+  min-height: 40px;
+  font-size: 0.9375rem;
+}
+.m-app.s-studio :is(.m-field, .m-material, .m-value-head) {
+  grid-template-columns: minmax(85px, 1fr) 52px 108px;
+  gap: 10px;
+}
+.sc-advanced-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0;
+  padding: 8px 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: 0.875rem;
+}
+.m-app.s-studio .m-input-check {
+  padding: 12px 0;
+  border: 0;
+  font-size: 0.8125rem;
+}
+.m-app.s-studio .m-edit-actions {
+  gap: 10px;
+  padding: 16px;
+}
+.m-app.s-studio .m-center > .m-assistant {
+  padding: 16px 18px;
+  min-height: 170px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.m-app.s-studio .m-center > .m-assistant header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.m-app.s-studio .m-assistant h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.m-app.s-studio .m-assistant .m-model-select {
+  margin-left: auto;
+  max-width: 210px;
+  font-size: 0.875rem;
+}
+.m-app.s-studio .m-assistant .m-target {
+  font-size: 0.875rem;
+}
+.m-app.s-studio .m-assistant .m-chat:empty {
+  display: none;
+}
+.m-app.s-studio .m-assistant .m-chat {
+  min-height: 0;
+  max-height: 150px;
+  margin: 10px 0;
+}
+.m-app.s-studio .m-prompt-box {
+  margin-top: 14px;
+}
+.m-app.s-studio .m-prompt-box textarea {
+  min-height: 72px;
+  padding: 12px;
+  font-size: 1rem;
+}
+.m-app.s-studio .m-prompt-bottom {
+  margin-top: 10px;
+}
+.m-app.s-studio .m-prompt-bottom :is(button, span) {
+  font-size: 0.8125rem;
+}
+.m-app.s-studio .m-footer {
+  padding: 12px 24px;
+  font-size: 0.8125rem;
+}
+.sc-analysis-scope {
+  margin: 10px 0 20px;
+  font-size: 0.875rem;
+}
+.sc-analysis-scope summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.sc-analysis-scope p {
+  margin-top: 12px;
+}
+@media (max-width: 1100px) and (min-width: 861px) {
+  .m-app.s-studio .s-workspace {
+    grid-template-columns: 190px minmax(270px, 1fr) 330px;
+    padding: 12px;
+    gap: 12px;
+  }
+  .m-app.s-studio :is(.m-field, .m-material, .m-value-head) {
+    grid-template-columns: minmax(70px, 1fr) 44px 100px;
+    gap: 8px;
+  }
+  .m-app.s-studio .m-brand {
+    font-size: 20px;
+  }
+}
+@media (max-width: 860px) {
+  .m-app.s-studio .m-header {
+    min-height: 66px;
+    height: auto;
+    flex-wrap: nowrap;
+    padding: 12px;
+  }
+  .m-app.s-studio .m-header-right {
+    width: auto;
+    margin-left: auto;
+    flex-wrap: nowrap;
+  }
+  .m-app.s-studio .m-brand {
+    font-size: 20px;
+  }
+  .m-app.s-studio .m-brand > span:first-child {
+    display: none;
+  }
+  .m-app.s-studio .m-header-right .sb-theme-button {
+    width: 32px;
+    height: 32px;
+  }
+  .m-app.s-studio .sc-tools summary {
+    padding: 8px;
+    gap: 4px;
+  }
+  .m-app.s-studio .sc-view-nav {
+    padding-inline: 16px;
+    min-height: 48px;
+  }
+  .m-app.s-studio .m-runbar {
+    padding: 10px 16px;
+    min-height: 48px;
+  }
+  .m-app.s-studio .m-run-title {
+    flex: 1;
+  }
+  .m-app.s-studio .m-mobile-tabs button:last-child {
+    display: none;
+  }
+  .m-app.s-studio .s-workspace {
+    display: block;
+    height: auto;
+    padding: 12px;
+    min-height: 0;
+  }
+  .m-app.s-studio
+    .s-workspace
+    > :is(.m-tree-panel, .m-center, .s-right-column) {
+    display: none;
+  }
+  .m-app.s-studio .s-workspace > .s-right-column {
+    display: contents;
+  }
+  .m-app.s-studio .s-workspace > .s-right-column > .m-parameter-panel {
+    display: none;
+  }
+  .m-app.s-studio .s-workspace.mobile-tree > .m-tree-panel {
+    display: flex;
+    min-height: 500px;
+    height: auto;
+  }
+  .m-app.s-studio .s-workspace.mobile-scene > .m-center {
+    display: flex;
+    min-height: 450px;
+    height: 65svh;
+  }
+  .m-app.s-studio .s-workspace.mobile-scene > .m-center > .m-assistant {
+    display: none;
+  }
+  .m-app.s-studio
+    .s-workspace.mobile-parameters
+    > .s-right-column
+    > .m-parameter-panel {
+    display: flex;
+    height: auto;
+    min-height: 500px;
+  }
+  .m-app.s-studio .s-workspace.mobile-ai > .m-center {
+    display: block;
+    height: auto;
+  }
+  .m-app.s-studio .s-workspace.mobile-ai > .m-center > .m-viewport {
+    display: none;
+  }
+  .m-app.s-studio .s-workspace.mobile-ai > .m-center > .m-assistant {
+    display: block;
+    min-height: 260px;
+    max-height: none;
+  }
+  .m-app.s-studio
+    .s-workspace[data-view="analysis"]
+    > :is(.m-tree-panel, .m-center, .s-right-column) {
+    display: none;
+  }
+  .m-app.s-studio .s-workspace[data-view="analysis"] > .s-results {
+    display: block;
+  }
+  .m-app.s-studio:has(.s-workspace[data-view="analysis"]) .m-mobile-tabs {
+    display: none;
+  }
+  .m-app.s-studio .m-prompt-bottom > span {
+    display: none;
+  }
+  .m-app.s-studio .m-parameter-scroll {
+    overflow: visible;
+  }
+}
+.m-app.s-studio .sc-view-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #f5f8fb;
+}
+html[data-theme="dark"] .m-app.s-studio .sc-view-nav {
+  background: #111d2e;
+}
+html[data-theme="dark"] .m-app.s-studio .m-prompt-box textarea::placeholder {
+  color: #b1bfd1;
+  opacity: 1;
+}
+html[data-theme="dark"] .m-app.s-studio .m-prompt-bottom button {
+  color: #b1bfd1;
+}
+
+html[lang="en"] .m-app.s-studio .s-material-check:not([open]) summary::after { content: "Expand"; }
+html[lang="en"] .m-app.s-studio .s-material-check[open] summary::after { content: "Collapse"; }

@@ -1,0 +1,110 @@
+/* Match the reference's system sans-serif family, with native Chinese fallbacks. */
+:root {
+  --sb-font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+    BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --sb-font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system,
+    BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+html body {
+  font-family: var(--sb-font-text);
+  font-weight: 400;
+  text-rendering: optimizeLegibility;
+}
+html body :is(.sb-home, .pr-app, .m-app, .p-app) {
+  font-family: var(--sb-font-text);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+html body :is(h1, h2, h3, .sb-wordmark, .pr-brand, .m-brand) {
+  font-family: var(--sb-font-display);
+  font-weight: 700;
+}
+html body :is(h2, h3) { letter-spacing: -0.015em; line-height: 1.4; }
+html body :is(.sb-wordmark, .pr-brand, .m-brand) { letter-spacing: -0.035em; }
+html body .sb-brand-name { color: inherit; font-size: clamp(.85rem, 2vw, 1.25rem); min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+html body :is(.sb-home-header nav a, .pr-header nav a, .p-header nav a) {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+html body .fa-hero h1 {
+  font-size: clamp(2.5rem, 4.2vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.18;
+  margin-bottom: 1.75rem;
+}
+html body .fa-intro { font-size: 1.125rem; line-height: 1.8; font-weight: 400; }
+html body :is(.sb-eyebrow, .sb-research-label, .pr-eyebrow) {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.055em;
+}
+html body .sb-research-label { line-height: 1.5; }
+html body :is(.sb-action, .pr-primary, .pr-secondary, .fe-primary, .fe-secondary) {
+  font-weight: 600;
+  letter-spacing: 0;
+  font-size: 1rem;
+}
+html body :is(.fa-workflow h2, .fa-map-choice h2) {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+html body :is(.pr-start small, .pr-project-grid small, .fa-preview-bottom span, .fa-preview-top small) {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+html body :is(.pr-start label, .fe-workspace label) { font-weight: 500; }
+html body :is(.m-app button, .m-app select, .m-app input, .m-app textarea) {
+  font-family: var(--sb-font-text);
+}
+html body :is(.m-button, .fe-model-flow button, .m-mobile-tabs button, .fe-workspace nav button) {
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+html body .m-project { min-width: 0; max-width: 32vw; }
+html body .m-project > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .m-project strong { font-size: 1rem; font-weight: 600; }
+html body .m-app :is(.m-panel-title h2, .m-viewport-top h2) {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+html body .m-app :is(.m-parameter-panel, .m-assistant, .m-tree-panel) { font-size: 0.875rem; }
+html body .m-app :is(.m-prompt textarea, .m-prompt-box textarea) { font-size: 1rem; line-height: 1.65; }
+html body .m-app :is(.m-folder-head, .m-component, .m-param-row, .s-material-check, .s-input-issues) {
+  line-height: 1.65;
+}
+html body .m-app :is(.m-param-row input, .m-param-row select) { font-size: 0.9375rem; }
+html body :is(.fe-workspace p, .fe-build p, .fe-build li) { font-size: 1rem; line-height: 1.75; }
+html body .fe-workspace h2 { font-size: 1.75rem; font-weight: 600; }
+html body .fe-workspace h3 { font-size: 1.25rem; font-weight: 600; }
+html body .fe-workspace :is(table, dd, .fe-metrics strong) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+html body .fe-workspace table { font-size: 1rem; }
+html body .fe-workspace th { font-size: 0.875rem; font-weight: 600; }
+html body .fe-workspace :is(td, th) { padding-block: 1rem; }
+html body .fe-workspace select { font-weight: 400; }
+html body .m-app .s-selection-bar { font-weight: 500; }
+html body .m-app .m-scene-note { font-size: 0.8125rem; color: #43566c; }
+html body .m-app .m-viewport-top :is(h2, label) { color: #21344c; }
+html body .m-app .m-viewport-top h2 span { color: #4d6279; }
+html[data-theme="dark"] body :is(.sb-home, .pr-app, .m-app, .p-app) {
+  --home-muted: #bdc9d9;
+  --p-muted: #b8c6d8;
+  --muted: #b8c6d8;
+}
+@media(max-width:700px) {
+  html body .fa-hero h1 { font-size: 2.5rem; line-height: 1.22; }
+  html body .fa-intro { font-size: 1rem; }
+  html body .m-app :is(input, textarea, select) { font-size: 1rem; }
+  html body .m-project { max-width: none; }
+  html body .pr-header nav a { font-size: 0.875rem; }
+  html body .m-app .m-header { gap: 0.5rem; }
+  html body .fe-workspace h2 { font-size: 1.5rem; }
+}
+html[data-theme="dark"] body .m-app.s-studio .s-selection-bar strong { color: #edf3fc; }
+html[data-theme="dark"] body .m-app.s-studio .m-selected-card div span { color: #b8c6d8; }

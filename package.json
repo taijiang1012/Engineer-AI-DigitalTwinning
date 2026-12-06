@@ -1,0 +1,40 @@
+{
+  "name": "smartbridge",
+  "version": "3.3.0-live-events",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "npm run typecheck && vite build && node scripts/build-worker.mjs",
+    "models": "node scripts/generate-models.mjs",
+    "check": "npm run typecheck && tsx scripts/check-phase1.ts && tsx scripts/check-phase2.ts && tsx scripts/check-modeling.ts && tsx scripts/check-live.ts && tsx scripts/check-synthetic.ts && tsx scripts/check-location.ts && tsx scripts/check-analysis.ts && tsx scripts/check-analysis-assistant.ts && tsx scripts/check-history.ts && tsx scripts/check-fea-workflow.ts && tsx scripts/check-task-workflow.ts && tsx scripts/check-modal-calibration.ts",
+    "generate:api": "openapi-typescript openapi/openapi.json -o src/api/generated.ts",
+    "typecheck": "tsc --noEmit",
+    "prepare:synthetic": "tsx scripts/prepare-synthetic.ts",
+    "check:abaqus": "python3 scripts/check-abaqus-export.py"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@tanstack/react-query": "^5.90.0",
+    "lucide-react": "^0.468.0",
+    "maplibre-gl": "^6.18.0",
+    "openapi-fetch": "^0.15.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.9.0",
+    "three": "^0.181.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.181.0",
+    "openapi-typescript": "^7.10.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^6.4.0"
+  }
+}

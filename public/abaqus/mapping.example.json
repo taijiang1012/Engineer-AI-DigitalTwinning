@@ -1,0 +1,14 @@
+{
+  "schema": "smartbridge-abaqus-mapping-v1",
+  "displacementUnit": "m",
+  "mappings": [
+    {
+      "componentId": "G1",
+      "instance": "REPLACE_WITH_EXACT_INSTANCE_NAME",
+      "region": { "type": "nodeSet", "name": "REPLACE_WITH_EXACT_NODE_SET" },
+      "step": "REPLACE_WITH_EXACT_STEP_NAME",
+      "frameIndex": -1,
+      "threshold": null
+    }
+  ]
+}

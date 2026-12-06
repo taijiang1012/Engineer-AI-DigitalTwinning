@@ -1,0 +1,140 @@
+.sb-location-tools {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+.sb-locate-button,
+.sb-location-stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  background: #fff;
+  color: #173253;
+  border: 1px solid #bac9db;
+  border-radius: 9px;
+  padding: 9px 13px;
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: 0 3px 12px #10263b19;
+}
+.sb-locate-button.active {
+  background: #eaf2ff;
+  color: #1659ad;
+  border-color: #79a2d5;
+}
+.sb-locate-button:disabled {
+  opacity: 0.85;
+  cursor: wait;
+}
+.sb-location-stop {
+  padding: 9px;
+  width: 40px;
+}
+.sb-user-position {
+  width: 19px;
+  height: 19px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #2876e2;
+  box-shadow:
+    0 0 0 7px #2876e22e,
+    0 2px 7px #142b4a66;
+  pointer-events: auto;
+}
+.sb-location-message {
+  position: absolute;
+  top: 70px;
+  right: 16px;
+  z-index: 6;
+  max-width: min(360px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 9px;
+  border: 1px solid #b7cce5;
+  background: #f7fbff;
+  color: #173253;
+  box-shadow: 0 3px 12px #10263b19;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sb-location-message i {
+  height: 8px;
+  width: 8px;
+  background: #2876e2;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.sb-location-message small {
+  display: block;
+  color: #49627c;
+  font-size: 11px;
+  margin-top: 2px;
+}
+.sb-location-message.error {
+  background: #fff5e5;
+  border-color: #d9b57d;
+  color: #684316;
+}
+.sb-location-message button {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  flex-shrink: 0;
+  padding: 5px;
+  font-size: 13px;
+  color: inherit;
+}
+.sb-location-tools button:focus-visible,
+.sb-location-message button:focus-visible {
+  outline: 3px solid #b08100;
+  outline-offset: 3px;
+}
+html[data-theme="dark"] .sb-location-tools button {
+  background: #142438;
+  color: #e6f0ff;
+  border-color: #516985;
+}
+html[data-theme="dark"] .sb-location-tools button.active {
+  background: #173e6c;
+  color: #b8dbff;
+}
+html[data-theme="dark"] .sb-location-message {
+  background: #142438;
+  color: #e6f0ff;
+  border-color: #516985;
+}
+html[data-theme="dark"] .sb-location-message small {
+  color: #b6c9df;
+}
+html[data-theme="dark"] .sb-location-message.error {
+  background: #342a19;
+  color: #ffe0a3;
+  border-color: #8e7044;
+}
+@media (max-width: 650px) {
+  .sb-location-tools {
+    top: 68px;
+    right: 12px;
+  }
+  .sb-location-message {
+    top: 119px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+  }
+  .sb-locate-button {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 8px 11px;
+  }
+  .sb-location-stop {
+    min-height: 40px;
+  }
+}
