@@ -1,11 +1,6 @@
-/* Match the reference's system sans-serif family, with native Chinese fallbacks. */
 :root {
-  --sb-font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
-    BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --sb-font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system,
-    BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --sb-font-text: Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --sb-font-display: var(--sb-font-text);
 }
 html body {
   font-family: var(--sb-font-text);

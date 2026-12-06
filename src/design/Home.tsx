@@ -3,14 +3,13 @@ import { siteName, useLanguage } from "./Language";
 import React, { lazy, Suspense, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
-  Layers,
   FileUp,
   FlaskConical,
   SlidersHorizontal,
   Map,
   CheckCircle2,
 } from "lucide-react";
-import { HeaderControls } from "./Theme";
+import WorkbenchHeader from "./WorkbenchHeader";
 import { initialSession } from "../modeling/engine";
 import "../modeling/style.css";
 import "./home.css";
@@ -38,32 +37,17 @@ export default function Home() {
         }}
       >
         {t("跳至平台介绍")}</a>
-      <header className="sb-home-header">
-        <Link to="/" className="sb-wordmark">
-          <Layers size={27} />
-          <span className="sb-brand-name">{siteName}</span>
-        </Link>
-        <div className="sb-research-label">
-          {t("结构分析与工程决策")}<small>{t("人机协作工程工作台")}</small>
-        </div>
-        <nav>
-          <Link to="/projects">{t("工程任务")}</Link>
-          <Link to="/overview" className="fa-map-link">
-            <Map size={16} />
-            {t("可选地图")}</Link>
-          <HeaderControls />
-        </nav>
-      </header>
-      <main id="home-main" tabIndex={-1}>
+      <WorkbenchHeader/>
+      <main className="wb-container" id="home-main" tabIndex={-1}>
         <section className="fa-hero">
           <div>
             <p className="sb-eyebrow">
               {t("有限元分析 · 人工参与")}
             </p>
             <h1>
-              {t("核对模型。")}<br />
-              {t("审阅结果。")}<br />
-              <span>{t("追溯每次修改。")}</span>
+              {t("核对模型。").replace(/[。.]+$/, "")}<br />
+              {t("审阅结果。").replace(/[。.]+$/, "")}<br />
+              <span>{t("追溯每次修改。").replace(/[。.]+$/, "")}</span>
             </h1>
             <p className="fa-intro">
               {t("从构件参数开始，记录资料来源与建模假设。核对后运行分析， 查看模型与结果的对应关系，再比较每次修改。")}</p>
@@ -90,6 +74,7 @@ export default function Home() {
                 <Scene
                   session={session}
                   length={90}
+                  mutedCanvas
                   showCloud={false}
                   onSelect={() => {}}
                 />
@@ -125,7 +110,7 @@ export default function Home() {
         <section className="fa-map-choice">
           <div>
             <Map size={24} />
-            <h2>{t("地图，由你决定何时使用。")}</h2>
+            <h2>{t("地图，由你决定何时使用。").replace(/[。.]+$/, "")}</h2>
             <p>
               {t("你可以从地图选择已有桥梁，也可以独立完成项目。模型与分析完成后，再选择是否添加到地图。")}</p>
           </div>

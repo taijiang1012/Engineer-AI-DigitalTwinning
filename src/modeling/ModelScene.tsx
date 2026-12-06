@@ -368,7 +368,9 @@ export default function ModelScene({
   suppressSelection = false,
   focus,
   autoFit = false,
+  mutedCanvas = false,
 }: {
+  mutedCanvas?: boolean;
   session: ModelSession;
   preview?: { id: string; parameters: Parameters };
   onSelect: (id: string) => void;
@@ -429,11 +431,11 @@ export default function ModelScene({
             />
           }
         >
-          <color attach="background" args={["#edf2f6"]} />
+          <color attach="background" args={[mutedCanvas ? "#344252" : "#edf2f6"]} />
           <ambientLight intensity={1.4} />
           <directionalLight position={[12, 22, 12]} intensity={2.2} />
           <directionalLight position={[-10, 6, -12]} intensity={0.8} />
-          <gridHelper args={[75, 50, "#becbd7", "#dce4eb"]} />
+          <gridHelper args={[75, 50, mutedCanvas ? "#627385" : "#becbd7", mutedCanvas ? "#485969" : "#dce4eb"]} />
           {showCloud && <SampleCloud length={length} />}
           <group>
             {session.components

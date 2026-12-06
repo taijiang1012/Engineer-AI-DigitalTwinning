@@ -42,7 +42,7 @@ html[data-theme="dark"] .tw-app {
 .tw-sidebar nav button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 10px; background: transparent; border-radius: 8px; color: var(--tw-muted); }
 .tw-sidebar nav button > span { flex: 1; min-width: 0; }
 .tw-sidebar nav strong { display: block; font-size: 14px; font-weight: 600; }
-.tw-sidebar nav small { display: block; font-size: 11px; margin-top: 2px; opacity: .85; }
+.tw-sidebar nav small { display: block; font-size: 12px; margin-top: 2px; opacity: .85; }
 .tw-sidebar nav button[aria-current="page"] { background: var(--tw-soft); color: var(--tw-accent); }
 .tw-sidebar nav button:hover { background: var(--tw-bg); }
 .tw-sidebar-divider { height: 1px; background: var(--tw-line); margin: 23px 10px 18px; }
@@ -52,12 +52,12 @@ html[data-theme="dark"] .tw-app {
 .tw-components { overflow: auto; min-height: 80px; flex: 1; padding-right: 2px; scrollbar-width: thin; }
 .tw-components button { display: flex; align-items: center; width: 100%; text-align: left; gap: 8px; font-size: 12px; padding: 9px 10px; margin: 2px 0; border-radius: 5px; background: transparent; color: var(--tw-muted); }
 .tw-components button[aria-pressed="true"] { background: var(--tw-soft); color: var(--tw-accent); }
-.tw-components button code { margin-left: auto; font-size: 11px; }
+.tw-components button code { margin-left: auto; font-size: 12px; }
 .tw-components button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-runtime { border-top: 1px solid var(--tw-line); padding: 16px 10px 0; margin-top: 14px; display: grid; gap: 5px; font-size: 12px; color: var(--tw-muted); }
 .tw-runtime > span:first-child { color: var(--tw-text); }
 .tw-runtime i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #3a9d7a; margin-right: 7px; }
-.tw-runtime small { font-size: 11px; margin-top: 3px; }
+.tw-runtime small { font-size: 12px; margin-top: 3px; }
 .tw-workarea { min-width: 0; }
 .tw-statusbar { min-height: 54px; background: var(--tw-warning-bg); color: var(--tw-warning); border-bottom: 1px solid var(--tw-line); padding: 12px 28px; display: flex; align-items: center; justify-content: space-between; gap: 18px; font-size: 13px; }
 .tw-statusbar > div { display: flex; gap: 10px; align-items: center; min-width: 0; }
@@ -95,7 +95,7 @@ html[data-theme="dark"] .tw-app {
 .tw-scene .m-scene { width: 100%; height: 100%; }
 .tw-scene .m-scene-tools { top: 14px; right: 14px; }
 .tw-scene .m-scene-tools button { font-size: 13px; background: #ffffff; color: #34465e; border: 1px solid #d3dde7; }
-.tw-model-view > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; font-size: 11px; color: var(--tw-muted); border-top: 1px solid var(--tw-line); }
+.tw-model-view > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; font-size: 12px; color: var(--tw-muted); border-top: 1px solid var(--tw-line); }
 .tw-model-view footer i { display: inline-block; width: 7px; height: 7px; background: #eab64f; border-radius: 2px; margin-right: 4px; }
 .tw-check-panel { border: 1px solid var(--tw-line); border-radius: 9px; background: var(--tw-surface); margin: 24px 0; overflow: hidden; scroll-margin-top: 90px; }
 .tw-check-panel > header { padding: 18px 20px; display: flex; align-items: center; gap: 12px; justify-content: space-between; border-bottom: 1px solid var(--tw-line); }
@@ -188,18 +188,18 @@ html[data-theme="dark"] .tw-app .ti-evidence-state { background: var(--tw-soft);
 .tw-decisions h4 { font-size: 14px; font-weight: 550; margin: 0 0 7px; }
 .tw-decisions h4 span { font-size: 12px; margin-left: 10px; color: var(--tw-muted); }
 .tw-decisions article p { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.tw-decisions article small { font-size: 11px; color: var(--tw-muted); display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+.tw-decisions article small { font-size: 12px; color: var(--tw-muted); display: flex; gap: 5px; align-items: center; margin-top: 10px; }
 .tw-empty-record { display: grid; place-items: center; gap: 12px; text-align: center; padding: 45px 25px; color: var(--tw-muted); font-size: 14px; }
 .tw-assistant { margin-top: 24px; border: 1px solid var(--tw-line); border-radius: 10px; background: var(--tw-surface); padding: 20px; }
 .tw-assistant > header { display: flex; gap: 11px; align-items: center; }
 .tw-assistant-mark { width: 35px; height: 35px; display: grid; place-items: center; color: var(--tw-accent); background: var(--tw-soft); border-radius: 8px; }
 .tw-assistant h2 { font-size: 16px; font-weight: 550; }
-.tw-assistant header p { font-size: 11px; color: var(--tw-muted); }
+.tw-assistant header p { font-size: 12px; color: var(--tw-muted); }
 .tw-assistant header select { margin-left: auto; max-width: 200px; font-size: 12px; }
 .tw-chat { margin: 18px 0; max-height: 300px; overflow: auto; }
 .tw-chat-empty { display: flex; gap: 12px; align-items: center; padding: 20px 12px; color: var(--tw-muted); font-size: 14px; }
 .tw-chat-message { padding: 12px 0; border-top: 1px solid var(--tw-line); font-size: 14px; }
-.tw-chat-message > span { font-size: 11px; color: var(--tw-accent); font-weight: 600; }
+.tw-chat-message > span { font-size: 12px; color: var(--tw-accent); font-weight: 600; }
 .tw-chat-message.user > span { color: var(--tw-muted); }
 .tw-chat-message p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tw-chat-busy { font-size: 13px; color: var(--tw-muted); }
@@ -211,7 +211,7 @@ html[data-theme="dark"] .tw-app .ti-evidence-state { background: var(--tw-soft);
 .tw-ai-settings { font-size: 13px; color: var(--tw-muted); margin-top: 14px; }
 .tw-ai-settings label { display: grid; gap: 6px; margin: 10px 0; }
 .tw-ai-settings p { font-size: 12px; }
-.tw-content-footer { margin-top: 30px; padding: 15px 0; border-top: 1px solid var(--tw-line); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 11px; color: var(--tw-muted); }
+.tw-content-footer { margin-top: 30px; padding: 15px 0; border-top: 1px solid var(--tw-line); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 12px; color: var(--tw-muted); }
 .tw-proposal { padding: 8px; font-size: 15px; }
 .tw-proposal dl { margin: 20px 0; }
 .tw-proposal dl > div { display: flex; justify-content: space-between; border-top: 1px solid #8b9cb155; padding: 9px 0; }

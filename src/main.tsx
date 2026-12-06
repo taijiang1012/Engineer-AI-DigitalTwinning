@@ -12,6 +12,7 @@ import Workspace from "./phase1/Workspace";
 import { StateCard, ViewBoundary } from "./phase1/shared";
 import "./phase1/style.css";
 import "./design/typography.css";
+import "./design/workbench.css";
 const ModelingWorkspace = lazy(() => import("./modeling/ModelingWorkspace"));
 const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
 const LiveWorkspace = lazy(() => import("./live/LiveWorkspace"));

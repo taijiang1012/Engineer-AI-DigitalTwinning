@@ -281,7 +281,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
     return () => { stopped = true; clearTimeout(timer); window.removeEventListener("engineer-paired", connect); };
   }, []);
 
-  return <section className="pr-start-card" aria-labelledby="pr-connector-title">
+  return <section className="pr-start-card pr-solver" aria-labelledby="pr-connector-title">
     <div className="pr-card-heading"><Plug size={22}/><h2 id="pr-connector-title">{copy("有限元分析", "Finite element analysis")}</h2></div>
     <div className="pr-card-body">
       <p role="status">{t(busy ? "正在等候连接器响应…" : { offline: "未连接", missing: "连接器已连接，未检测到 Abaqus", ready: "已连接，检测到 Abaqus" }[state])}</p>
@@ -334,12 +334,15 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
       </button>
     </div>}
     {kind === "demo" && <div className="pr-card-body" id="pr-beam-demo">
+      <div className="pr-parameter-heading">
       <h3>{copy("矩形简支梁", "Simply Supported Rectangular Beam")}</h3>
-      <p>{copy("核对六项参数。模型沿跨度划分为 24 个梁单元，一端铰支、一端滚支，求解前六阶固有频率。", "Review six parameters. The model uses 24 beam elements with pin and roller supports to solve for the first six natural frequencies.")}</p>
-      {state === "ready" && !demoReady && <p>{copy("请下载并启动本页的新版连接器，然后重新连接。", "Download and start the updated connector on this page, then reconnect.")}</p>}
       <button type="button" className="pr-secondary" disabled={locked}
         onClick={() => { setValues(Object.fromEntries(fields.map(([field, [, example]]) => [field, example]))); setApproved(false); }}>
         {t("填入示例参数")}</button>
+      </div>
+      <p>{copy("核对六项参数。模型沿跨度划分为 24 个梁单元，一端铰支、一端滚支，求解前六阶固有频率。", "Review six parameters. The model uses 24 beam elements with pin and roller supports to solve for the first six natural frequencies.")}</p>
+      {state === "ready" && !demoReady && <p>{copy("请下载并启动本页的新版连接器，然后重新连接。", "Download and start the updated connector on this page, then reconnect.")}</p>}
+      <div className="pr-fields">
       {fields.map(([field, [label]]) => <label key={field} className="pr-name-label">{t(label)}
         <input type="number" step="any" className="pr-name-input" value={values[field] ?? ""} disabled={locked}
           onChange={(event) => {
@@ -348,6 +351,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
             setApproved(false);
           }} />
       </label>)}
+      </div>
       {!protocol && <button type="button" className="pr-primary"
         disabled={locked || state !== "ready" || !demoReady || reviewItems.length > 0 || fields.some(([field]) => values[field] === undefined)}
         onClick={() => void request("demo")}>{t("生成模型并运行 Abaqus")}</button>}

@@ -89,12 +89,14 @@ export default function LocalAssistant() {
     unknown:text("无法确认登录状态","Status unavailable"), failed:text("登录未完成，可重试","Sign-in incomplete; retry"),
   };
   return <section className="pr-start-card local-assistant" aria-label={text("执行电脑与个人 Agent","Computer and personal agents")}>
+    <div className="local-summary">
     <h2>{text("执行电脑与个人 Agent","Computer and personal agents")}</h2>
-    <p role="status">{tools ? <><strong>{tools.machine}</strong> · Python {tools.python} · Abaqus {tools.abaqus ? text("已检测到","detected") : text("未检测到","not detected")}</>
+    <p role="status">{tools ? <span className="local-badges"><code>{tools.machine}</code><code>Python {tools.python}</code><span>Abaqus {tools.abaqus ? text("已检测到","detected") : text("未检测到","not detected")}</span></span>
       : !checked ? text("正在检测本机…","Checking this computer…")
       : busy && notice === "pairing" ? null
       : downloaded && !online ? text("打开刚下载的安装程序，完成后会自动连接。","Open the downloaded installer. This page will connect automatically.")
-      : !installer && !online ? text("请在 Mac 或 Windows 执行电脑上打开。","Open on the Mac or Windows PC that will run the model.") : null}</p>
+      : !installer && !online ? text("请在 Mac 或 Windows 执行电脑上打开。","Open on the Mac or Windows PC that will run the model.") : text("连接执行电脑，使用自己的 Agent 进行建模。", "Connect this computer to model with your own agent.")}</p>
+    </div>
     {!tools && (online || installer) && <button className="pr-primary" disabled={!checked || busy} onClick={() => {
       if (online) { void pair(); return; }
       awaitingInstall.current = true;

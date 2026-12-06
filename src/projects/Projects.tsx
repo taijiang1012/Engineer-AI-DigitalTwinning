@@ -1,10 +1,10 @@
 import LocalAssistant from "../projects/LocalAssistant";
-import { siteName, useLanguage } from "../design/Language";
+import { useLanguage } from "../design/Language";
 import AbaqusConnector from "./AbaqusConnector";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FileUp, Folder, FlaskConical, Map, Plus, Layers } from "lucide-react";
-import { HeaderControls } from "../design/Theme";
+import { FileUp, Folder, FlaskConical } from "lucide-react";
+import WorkbenchHeader from "../design/WorkbenchHeader";
 import { createProject, readProjects, sampleProjectInput } from "./store";
 import { sessionKey, sessionSchema } from "../modeling/engine";
 import { modelFingerprint, reportFreshness, reportSchema } from "../modeling/analysis";
@@ -37,11 +37,12 @@ function projectProgress(id: string) {
   }
 }
 export default function Projects() {
-  const { formatMessage, t } = useLanguage();
+  const { locale, formatMessage, t } = useLanguage();
   const navigate = useNavigate(),
     [name, setName] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const projects = readProjects();
   const add = (raw: unknown, source: string) => {
     try {
@@ -80,19 +81,8 @@ export default function Projects() {
   };
   return (
     <div className="pr-app">
-      <header className="pr-header">
-        <Link to="/" className="pr-brand">
-          <Layers size={24} />
-          <span className="sb-brand-name">{siteName}</span>
-        </Link>
-        <nav>
-          <Link to="/overview">
-            <Map size={17} />
-            {t("可选桥梁地图")}</Link>
-          <HeaderControls />
-        </nav>
-      </header>
-      <main className="pr-main">
+      <WorkbenchHeader/>
+      <main className="pr-main wb-container">
         <div className="pr-page-heading">
           <p className="pr-eyebrow">{t("工程工作台")}</p>
           <h1>{t("工程任务")}</h1>
@@ -101,6 +91,7 @@ export default function Projects() {
         <div className="pr-start">
         <LocalAssistant/>
           <AbaqusConnector reviewItems={emptyReview} />
+          <div className="pr-side">
           <section className="pr-start-card" aria-labelledby="pr-import-title">
             <div className="pr-card-heading"><FileUp size={22} /><h2 id="pr-import-title">{t("导入项目")}</h2></div>
             <p className="pr-card-description">{t("从已有构件参数建立任务，核对关键假设后开始分析。")}</p>
@@ -108,11 +99,21 @@ export default function Projects() {
               <label className="pr-name-label" htmlFor="pr-project-name">{t("项目名称 ")}<span>{t("选填")}</span></label>
               <input id="pr-project-name" className="pr-name-input" value={name} maxLength={100}
                 onChange={(e) => setName(e.target.value)} placeholder={t("例如：三跨梁桥静载分析")} />
-              <span className="pr-file-note">{t("构件参数 JSON · 最大 5 MB")}</span>
+
             </div>
             <div className="pr-card-actions">
-              <label className="pr-primary pr-upload">
-                <Plus size={17} />{busy ? t("正在读取文件…") : t("导入参数文件")}
+              <label className={"pr-upload pr-dropzone" + (dragging ? " is-dragging" : "")}
+                onDragOver={event => { event.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={event => {
+                  event.preventDefault();
+                  setDragging(false);
+                  const file = event.dataTransfer.files[0];
+                  if (file && !busy) void upload(file);
+                }}>
+                <FileUp size={23} /><strong>{busy ? t("正在读取文件…") : t("导入参数文件")}</strong>
+                <span>{locale === "en" ? "Drop a file here or click to browse" : "拖入文件，或点击选择"}</span>
+                <small>{t("构件参数 JSON · 最大 5 MB")}</small>
                 <input type="file" aria-label={t("导入建模参数文件")} accept=".json,application/json" disabled={busy}
                   onChange={(e) => { const f=e.target.files?.[0]; e.target.value=""; if(f) void upload(f); }} />
               </label>
@@ -130,6 +131,7 @@ export default function Projects() {
               <button className="pr-secondary" onClick={() => add(sampleProjectInput(), "内置示例参数（需核对材料）")}>{t("体验任务工作台")}</button>
             </div>
           </section>
+          </div>
         </div>
         <details className="pr-support">
           <summary>{t("支持的文件与分析范围")}</summary>
