@@ -5,7 +5,7 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.glb': 'model/gltf-binary', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.py': 'text/plain', '.ps1': 'text/plain', '.sh': 'text/plain',
+  '.txt': 'text/plain; charset=utf-8', '.py': 'text/plain', '.ps1': 'text/plain', '.sh': 'text/plain',
 };
 
 const assets = {};
