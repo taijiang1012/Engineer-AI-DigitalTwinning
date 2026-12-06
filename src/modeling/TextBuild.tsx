@@ -34,7 +34,7 @@ export default function TextBuild({
             ? t("需要人工核对")
             : session.status === "paused"
               ? t("处理已暂停")
-              : labels[session.stage]}
+              : t(labels[session.stage])}
       </h2>
       <p>{source} {t(" · 完成后显示完整 3D 模型")}</p>
       <ol>
@@ -62,7 +62,7 @@ export default function TextBuild({
                       ? t("支座参数需要人工确认；请在右侧核对。")
                       : session.components
                           .filter((c) => c.stage === i)
-                          .map((c) => c.name)
+                          .map((c) => t(c.name))
                           .join("、") || t("检查参数完整性与组件关联")}
                 </small>
               )}

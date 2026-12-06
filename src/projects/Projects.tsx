@@ -44,10 +44,10 @@ export default function Projects() {
     [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const projects = readProjects();
-  const add = (raw: unknown, source: string) => {
+  const add = (raw: unknown, source: string, live = false) => {
     try {
       const p = createProject(raw, name || "结构分析项目", source);
-      navigate("/modeling/" + p.id);
+      navigate("/modeling/" + p.id + (live ? "/live" : ""));
     } catch (e) {
       setError(e instanceof Error && e.name==="ZodError" ? "参数文件不符合模板。请核对构件编号、坐标、尺寸与材料参数，或下载参数模板后填写。" : e instanceof Error && e.message.includes("0–6") ? "构件编号不能重复，请按参数模板填写构件信息。" : e instanceof Error ? e.message : "无法创建项目");
     }
@@ -128,6 +128,8 @@ export default function Projects() {
               <p>{t("参数依据 · 人工确认 · 分析与重算")}</p>
             </div>
             <div className="pr-card-actions">
+              <button className="pr-primary" onClick={() => add(sampleProjectInput(), "内置示例参数（需核对材料）", true)}>{locale === "en" ? "Open modeling walkthrough" : "打开建模过程演示"}</button>
+              <Link className="pr-secondary" to="/comparison">{locale === "en" ? "Compare model versions" : "初版与校准版对比"}</Link>
               <button className="pr-secondary" onClick={() => add(sampleProjectInput(), "内置示例参数（需核对材料）")}>{t("体验任务工作台")}</button>
             </div>
           </section>

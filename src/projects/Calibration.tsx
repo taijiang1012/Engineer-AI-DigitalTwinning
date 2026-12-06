@@ -1,3 +1,4 @@
+import { ComparisonCharts } from "./ModeComparison";
 import { useMemo, useRef, useState } from "react";
 import { useLanguage } from "../design/Language";
 import { modeLabels, measurementSchema, simulationSchema, compareModes } from "./modalCalibration";
@@ -31,6 +32,7 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
   const [pastedMeasurement, setPastedMeasurement] = useState("");
   const [loadingMeasured, setLoadingMeasured] = useState(false);
   const measurementRevision = useRef(0);
+  const [baseline, setBaseline] = useState<{ name:string; data:Simulation }>();
   const current = solution ?? imported?.solution;
   const report = useMemo(() => current && measurement ? compareModes(measurement.data, current) : undefined, [measurement, current]);
   const before = useMemo(() => previous && measurement ? compareModes(measurement.data, previous.solution) : undefined, [previous, measurement]);
@@ -87,7 +89,7 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
       } finally {
         setLoadingMeasured(false);
       }
-    }}>{copy("读取 CAEN 实测文件", "Load CAEN Measurements")}</button>}
+    }}>{copy("读取本机实测文件", "Load Local Measurements")}</button>}
     <details className="pr-paste-measurement">
       <summary>{copy("粘贴实测 JSON", "Paste Measured JSON")}</summary>
       <form onSubmit={(event) => {
@@ -114,6 +116,12 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
     </label>}
     {!solution && imported && <p>{imported.name}</p>}
     {importError && <p role="alert">{copy("无法读取计算振型 JSON。请使用连接器产生的 modes.json。", "Could not read the mode shapes. Use the modes.json produced by the connector.")}</p>}
+    {current && <button className="pr-secondary" onClick={()=>setBaseline({name:jobId || imported?.name || "R0",data:current})}>{copy("将当前计算结果设为对比初版","Use current results as the baseline")}</button>}
+    {baseline && <p>{copy("已固定初版","Pinned baseline")} · {baseline.name}</p>}
+    {baseline && measurement && current && current !== baseline.data && <>
+      <h4>{copy("初版与本轮结果对比","Baseline versus current results")}</h4>
+      <ComparisonCharts measured={measurement} initial={baseline} revised={{name:jobId || imported?.name || "R1",data:current}}/>
+    </>}
     {mappingNote && <p className="pr-file-note">{mappingNote}</p>}
     {report && report.state !== "compared" && <p role="alert">{report.state === "mapping-mismatch"
       ? copy("实测与计算的测点名称不一致。请核对传感器映射。", "Measured channels are missing from the solver output. Review the sensor mapping.")

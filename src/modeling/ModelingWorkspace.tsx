@@ -767,6 +767,14 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
     setSupplementId(null);
     setMessage("补充数据已保存，已重新比较目标。模型和计算值未改变。");
   };
+  const [showAssembly, setShowAssembly] = useState(false);
+  const [reviewPrompt, setReviewPrompt] = useState(false);
+  useEffect(() => { setReviewPrompt(session.status === "needs_review"); }, [session.status]);
+  const openReview = () => {
+    setReviewPrompt(false);
+    setTab("parameters");
+    requestAnimationFrame(() => fieldset.current?.scrollIntoView({ block: "nearest" }));
+  };
   const totalGenerated = session.components.filter(
     (c) => c.stage <= session.stage,
   ).length;
@@ -848,10 +856,10 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
       <section className="m-runbar" aria-label={t("建模进度")}>
         <div className="m-run-title">
           <span className={"m-status-dot " + session.status} />
-          <strong>{statusLabels[session.status]}</strong>
+          <strong>{t(statusLabels[session.status])}</strong>
           {session.status !== "completed" && (
             <span className="m-stage">
-              {steps[session.stage]}{" "}
+              {t(steps[session.stage])}{" "}
               <span>
                 · {session.stage + 1} / {steps.length}
               </span>
@@ -874,6 +882,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
           </>
         )}
         <div className="m-run-actions">
+          {session.status === "completed" && <Link className="m-button secondary" to="/comparison" onClick={e=>navigateSafely(e,"/comparison")}>{locale==="en"?"Compare model versions":"初版与校准版对比"}</Link>}
           <button
             className="m-button secondary"
             disabled={
@@ -1109,8 +1118,11 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                   {t("结果与参数")}</button>
               </div>
             )}
+            {session.status !== "completed" && <div className="model-view-switch">
+              <button className="m-button secondary" aria-pressed={showAssembly} onClick={() => setShowAssembly(!showAssembly)}>{showAssembly ? (locale === "en" ? "Show stages" : "查看阶段清单") : (locale === "en" ? "Show assembly in 3D" : "查看组装中的 3D 模型")}</button>
+            </div>}
             <div className="m-scene-wrap">
-              {session.status === "completed" ? (
+              {session.status === "completed" || showAssembly ? (
                 <Suspense
                   fallback={<StateCard title={t("正在加载 3D 建模视图…")} />}
                 >
@@ -1662,6 +1674,9 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
             onClose={() => setSupplementId(null)}
           />
         )}
+      {reviewPrompt && <Dialog title={t("位置判断需要人工确认")} subtitle={t("请根据导入资料核对支座位置与偏移量，确认后继续组装。")} onClose={() => setReviewPrompt(false)}>
+        <button className="m-button primary" onClick={openReview}>{t("处理人工确认")}</button>
+      </Dialog>}
       {showHistory && (
         <Dialog
           title={t("建模历史")}

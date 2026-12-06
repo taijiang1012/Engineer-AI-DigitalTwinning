@@ -1,4 +1,5 @@
 import { useLanguage } from "./design/Language";
+import ModeComparison from "./projects/ModeComparison";
 import Projects from "./projects/Projects";
 import Home from "./design/Home";
 import PointerHighlight from "./design/PointerHighlight";
@@ -34,6 +35,7 @@ function AppRoutes() {
         <ViewBoundary label={t("工作区")}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/comparison" element={<ModeComparison/>}/>
             <Route path="/projects" element={<Projects/>}/>
             {["/overview", "/models", "/review", "/activity"].map((path) => (
               <Route key={path} path={path} element={<Workspace />} />

@@ -163,7 +163,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setError(copy("模型文件下载失败。请检查 CAEN 连接后重试。", "Download failed. Check the CAEN connector and try again."));
+      setError(copy("模型文件下载失败。请检查本机连接后重试。", "Download failed. Check the local connector and try again."));
     } finally {
       setArtifactBusy(false);
     }
@@ -303,7 +303,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
           setApproved(false);
         }}>
           <option value="demo">{copy("简支梁模态分析", "Beam Modal Analysis")}</option>
-          <option value="bridge">{copy("CAEN 整桥模型与实测校准", "CAEN Bridge Model and Modal Calibration")}</option>
+          <option value="bridge">{copy("本机整桥模型与实测校准", "Local Bridge Model and Modal Calibration")}</option>
           <option value="pilot">{copy("Smart Bridge 整桥建模试点", "Smart Bridge Drawing-to-Model Pilot")}</option>
         </select>
       </label>
@@ -311,7 +311,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
     {kind === "pilot" && <div className="pr-card-body pr-model-settings">
       <h3>{copy("选取原始图纸和说明", "Select the original drawing and description")}</h3>
       <p>{copy("此试点用已审阅的 Smart Bridge 整桥模型模板。网页核对文件版本并把你确认的索参数写进本轮模型。", "This pilot uses the reviewed Smart Bridge finite-element template. The page checks the source files and applies your cable material decision to this run.")}</p>
-      {state === "ready" && !pilotSources && <p role="status">{copy("当前 CAEN 连接器尚未启用此试点。", "The current CAEN connector is missing the pilot configuration.")}</p>}
+      {state === "ready" && !pilotSources && <p role="status">{copy("当前本机连接器尚未启用此试点。", "The current local connector is missing the pilot configuration.")}</p>}
       <label className="pr-name-label">{copy("桥梁图纸 PDF", "Bridge drawing PDF")}
         <input type="file" accept=".pdf,application/pdf" disabled={locked} onChange={event => void readSource("drawing", event.target.files?.[0])}/>
       </label>
@@ -320,7 +320,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
       </label>
       {pilotSources && drawing && description && <p role="status">{pilotMatches
         ? copy("已核对图纸和说明版本。", "Drawing and description matched the reviewed case.")
-        : copy("所选文件与 CAEN 的试点资料版本不一致。", "The selected files differ from the reviewed case on CAEN.")}</p>}
+        : copy("所选文件与本机的试点资料版本不一致。", "The selected files differ from the reviewed case on this computer.")}</p>}
       {pilotMatches && <label className="pr-name-label">{copy("工程确认：主缆和吊杆的杨氏模量以哪份资料为准？", "Engineer review: which source sets Young’s modulus for the main cables and hangers?")}
         <select className="pr-name-input" value={modulusSource} disabled={locked}
           onChange={event => setModulusSource(event.target.value as "" | SourceKind)}>
@@ -385,7 +385,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
           {!namesMatch && <p role="alert">{copy("实测文件中有测点未出现在当前模型映射中。", "The measurement file contains channels missing from this model’s sensor map.")}</p>}
         </>}
     </div>}
-    <Calibration hidden={kind !== "bridge"} loadFromConnector={state === "ready" && localMeasured ? async () => {
+    <Calibration hidden={kind === "demo"} loadFromConnector={state === "ready" && localMeasured ? async () => {
       const response = await fetch(base + "/measurements", {
         headers: { Authorization: "Bearer " + code.trim() }, signal: AbortSignal.timeout(10000),
       });
@@ -398,7 +398,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
         previous={previous?.id !== latestRun?.id ? previous : undefined} decisions={latestRun?.decisions}/>
     {canReview && <div className="pr-card-body pr-solver-review">
       <h3>{copy("人工确认", "Engineer Review")}</h3>
-      <p>{copy("作业会等你核对输入并回答下列问题后再提交。涉及模型的决定请同步到本轮提交的参数或 CAEN 输入文件。", "The job waits for your review and answers. Apply any model decisions to the submitted parameters or the CAEN input deck.")}</p>
+      <p>{copy("作业会等你核对输入并回答下列问题后再提交。涉及模型的决定请同步到本轮提交的参数或本机输入文件。", "The job waits for your review and answers. Apply any model decisions to the submitted parameters or the local input deck.")}</p>
       {reviewItems.map((question, index) => <label key={question + index} className="pr-name-label">{question}
         <textarea className="pr-name-input" rows={2} disabled={locked} value={answers[index] ?? ""} maxLength={1000}
           onChange={(event) => {
@@ -453,7 +453,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
         {job.result.inputDeck && <button className="pr-secondary" onClick={() => saveArtifact(
           "beam-" + job.id + ".inp", job.result!.inputDeck!, "text/plain")}>{t("下载 Abaqus 输入文件")}</button>}
       </div>}
-      {job?.result?.folder && <p>{copy("CAEN 结果文件夹", "CAEN Result Folder")}: <code>{job.result.folder}</code></p>}
+      {job?.result?.folder && <p>{copy("本机结果文件夹", "Local Result Folder")}: <code>{job.result.folder}</code></p>}
       {job?.result?.caeWarning && <p role="status">{copy("模态结果已提取。CAE 另存失败，请查看文件夹中的 save.log。", "Modal results were extracted. CAE export failed. See save.log in the result folder.")}</p>}
       {job?.result?.artifacts && <>
         {latestRun?.id === job.id && <p>{copy("已提取的正频率模态", "Extracted positive-frequency modes")} · {latestRun.solution.modes.length}</p>}
