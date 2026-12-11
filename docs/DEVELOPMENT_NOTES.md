@@ -1,4 +1,7 @@
-# SmartBridge research workspace
+# Development notes
+
+Detailed implementation notes, kept from the original README. For an overview, see the [main README](../README.md).
+
 
 ## Current task workspace (November 2026)
 
@@ -75,8 +78,7 @@ Mock findings and activity records are snapshots. The strip's “AI workflows ru
 - `openapi/openapi.json`: full versioned API contract with `x-smartbridge-phase` markers.
 - `scripts/check-phase1.ts`: authenticated handler, filter, validation, cancellation and failure-state tests.
 - `public/models/`: original local glTF binary assets.
-- `src/components/`: retained sample 3D viewer and previous prototype components.
-- `src/App.jsx`, `src/main.jsx`, `src/data/`, older scripts: previous prototype source retained for reference; they are not the current entrypoint. `index.html` loads `src/main.tsx`.
+- `index.html` loads `src/main.tsx`. The earlier JSX prototype (`src/App.jsx`, `src/components/`, `src/data/`) was removed in December 2026; it is still in the git history.
 
 ## Remaining delivery gates
 
@@ -129,7 +131,7 @@ Playback offers pause/resume, 1x/2x/4x, previous/next event, a sequence slider, 
 
 The SSE transport is a streaming `fetch` reader so it can attach a runtime Authorization header and Last-Event-ID. It handles arbitrary UTF-8 chunks, CRLF/multiline frames, heartbeats, reconnect/backoff, sequence validation, duplicates and gaps. The next connection uses the last successfully persisted sequence, not the playback cursor. A visible **断线测试** button interrupts only the connection; the job keeps running and backlog is recovered.
 
-The default static deployment uses an in-browser SSE-wire-format mock source. Its mock job plan and received-event archives are stored separately in localStorage (`smartbridge.sse-server.v1`, `smartbridge.event-recordings.v1`). Finished recordings can be replayed after reload without regenerating events. Browser/site-data clearing removes these local records; export an event JSON for a portable copy. Persistence failures are surfaced instead of advancing the saved sequence. The separate FastAPI service stores events durably in SQLite; see [backend/README.md](backend/README.md) for running it and connecting only the live workflow while retaining mocked bridge inventory. The hosted static demo does not automatically host this backend.
+The default static deployment uses an in-browser SSE-wire-format mock source. Its mock job plan and received-event archives are stored separately in localStorage (`smartbridge.sse-server.v1`, `smartbridge.event-recordings.v1`). Finished recordings can be replayed after reload without regenerating events. Browser/site-data clearing removes these local records; export an event JSON for a portable copy. Persistence failures are surfaced instead of advancing the saved sequence. The separate FastAPI service stores events durably in SQLite; see [backend/README.md](../backend/README.md) for running it and connecting only the live workflow while retaining mocked bridge inventory. The hosted static demo does not automatically host this backend.
 
 `src/live/protocol.ts` defines runtime-validated event payloads; `generator.ts` emits mock events, `transport.ts` handles authenticated SSE/reconnect, `repository.ts` stores per-job recordings, and `sceneGraph.ts` performs incremental object reconciliation/disposal. `openapi/openapi.json` documents `GET /api/v1/analyses/{jobId}/events` and the sidecar's stub-job branch; regenerate its event schema with `tsx scripts/generate-live-contract.ts`, then `npm run generate:api`.
 
