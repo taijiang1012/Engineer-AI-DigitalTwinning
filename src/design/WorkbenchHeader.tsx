@@ -7,11 +7,11 @@ export default function WorkbenchHeader() {
   const { t } = useLanguage();
   return <header className="wb-header">
     <div className="wb-container wb-header-inner">
-      <NavLink end to="/" className="wb-brand"><Layers size={24}/><span>{siteName}</span></NavLink>
+      <NavLink end to="/" className="wb-brand"><span className="sb-brand-mark"><Layers size={20}/></span><span>{siteName}</span></NavLink>
       <div className="wb-subtitle">{t("结构分析与工程决策")}<small>{t("人机协作工程工作台")}</small></div>
       <nav>
         <NavLink to="/projects">{t("工程任务")}</NavLink>
-        <NavLink to="/overview"><Map size={16}/>{t("可选地图")}</NavLink>
+        <NavLink to="/overview"><Map size={16}/>{t("桥梁地图")}</NavLink>
       </nav>
       <div className="wb-controls"><HeaderControls/></div>
     </div>

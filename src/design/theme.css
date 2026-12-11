@@ -684,34 +684,117 @@ html[data-theme="dark"] .sb-pointer-highlight {
   pointer-events: none;
 }
 
-.sb-language select {
+/* Class + scope (0,2,0) so page-level `.tw-app select` / `input, select` rules
+   cannot add their own padding or chevron and overlap the icon. */
+.sb-language .sb-language-control {
   appearance: none;
   min-height: 36px;
+  min-width: 0;
   padding: 5px 25px 5px 30px;
   border: 1px solid currentColor;
   border-color: color-mix(in srgb, currentColor 32%, transparent);
   border-radius: 8px;
   background: transparent;
+  background-image: none;
   color: inherit;
   font: inherit;
   font-size: 14px;
+  line-height: 1.4;
   cursor: pointer;
 }
 
-.sb-language select option {
+.sb-language .sb-language-control option {
   color: #172847;
   background-color: #fff;
 }
 
-html[data-theme="dark"] .sb-language select option {
+html[data-theme="dark"] .sb-language .sb-language-control option {
   color: #e9eff8;
   background-color: #152438;
 }
 
 @media (max-width: 650px) {
   .sb-language > svg { display: none; }
-  .sb-language select { padding-inline-start: 9px; }
+  .sb-language .sb-language-control { padding-inline-start: 9px; }
   .pr-header { flex-wrap: wrap; gap: 10px; }
   .pr-header nav { flex-wrap: wrap; }
   html[lang="en"] .tw-sidebar nav strong { white-space: normal; }
+}
+
+/* ---------- Shared consistency fixes ---------- */
+
+/* Disabled primary actions: a faded yellow still reads as "clickable".
+   Use a neutral fill so unavailable steps look unavailable. */
+html body :is(.m-button.primary, .tw-primary, .ti-button.ti-primary):disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: #e6ebf1;
+  border-color: #d5dce5;
+  color: #8592a3;
+  box-shadow: none;
+}
+html[data-theme="dark"] body :is(.m-button.primary, .tw-primary, .ti-button.ti-primary):disabled {
+  background: #223045;
+  border-color: #2e3d53;
+  color: #8796ac;
+}
+
+/* Modeling studio viewport follows the page theme instead of staying light. */
+.model-view-switch .m-button.secondary {
+  color: #203750;
+  background: #fff;
+  border-color: #b8c6d6;
+}
+html[data-theme="dark"] .m-app .m-viewport {
+  background: #122034;
+  border-color: #2b3a50;
+}
+html[data-theme="dark"] .m-app :is(.m-viewport-top, .model-view-switch) {
+  background: #16263c;
+  color: #e7effb;
+}
+html[data-theme="dark"] .m-app .m-viewport-top :is(h2, label) { color: #e7effb; }
+html[data-theme="dark"] .m-app .m-viewport-top .m-overline { color: #9fb0c6; }
+html[data-theme="dark"] .m-app .m-viewport-bottom {
+  background: #16263c;
+  border-top-color: #2b3a50;
+  color: #9fb0c6;
+}
+html[data-theme="dark"] .model-view-switch .m-button.secondary {
+  color: #e7effb;
+  background: #1d2f47;
+  border-color: #3b4b61;
+}
+
+/* The stage list scrolls inside a fixed panel; fade the bottom edge so a
+   half-visible row reads as "more below" rather than as an overlap bug. */
+.s-studio .m-scene-wrap > .fe-build {
+  padding-bottom: 48px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+/* One brand mark on every page header (home, map, task workspace, modeling studio). */
+html body :is(.wb-brand, .p-brand, .m-brand, .tw-brand) > .sb-brand-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f2c556;
+  color: #211a0b;
+}
+html body .wb-brand { display: inline-flex; align-items: center; gap: 10px; }
+html body .wb-header .wb-brand > .sb-brand-mark svg { color: #211a0b; }
+@media (max-width: 650px) {
+  html body :is(.wb-brand, .p-brand, .m-brand, .tw-brand) > .sb-brand-mark { width: 28px; height: 28px; }
+}
+
+.local-assistant .local-explainer {
+  margin-top: 6px;
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--wb-note, #8b98aa);
 }
