@@ -17,6 +17,7 @@ import "./design/workbench.css";
 const ModelingWorkspace = lazy(() => import("./modeling/ModelingWorkspace"));
 const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
 const LiveWorkspace = lazy(() => import("./live/LiveWorkspace"));
+const CoBuild = lazy(() => import("./cobuild/CoBuild"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -57,6 +58,14 @@ function AppRoutes() {
                   fallback={<StateCard title={t("正在加载实时建模…")} />}
                 >
                   <ModelingWorkspace />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/cobuild"
+              element={
+                <Suspense fallback={<StateCard title={t("正在加载 AI 协同建模…")} />}>
+                  <CoBuild />
                 </Suspense>
               }
             />

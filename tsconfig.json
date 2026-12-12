@@ -41,6 +41,9 @@
     "scripts/check-history.ts",
     "src/task/**/*.ts",
     "src/task/**/*.tsx",
-    "scripts/check-task-workflow.ts"
+    "scripts/check-task-workflow.ts",
+    "src/cobuild/**/*.ts",
+    "src/cobuild/**/*.tsx",
+    "scripts/check-cobuild.ts"
   ]
 }
