@@ -1,4 +1,5 @@
 import assets from './assets.js';
+import { agentTools, agentSystemPrompt } from './agentTools.js';
 
 const maxFile = 10 * 1024 * 1024;
 const maxRequest = Math.ceil(maxFile * 4 / 3) + 150000;
@@ -121,6 +122,78 @@ async function createPlan(request, env, url) {
   }
 }
 
+const agentModel = 'claude-sonnet-4-6';
+const blockTypes = new Set(['text', 'tool_use', 'tool_result']);
+
+function cleanTranscript(messages) {
+  if (!Array.isArray(messages) || !messages.length || messages.length > 400) return null;
+  const out = [];
+  for (const message of messages) {
+    if (!message || !['user', 'assistant'].includes(message.role) || !Array.isArray(message.content) || !message.content.length) return null;
+    const content = [];
+    for (const block of message.content) {
+      if (!block || !blockTypes.has(block.type)) return null;
+      if (block.type === 'text' && typeof block.text === 'string') content.push({ type: 'text', text: block.text.slice(0, 8000) });
+      else if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string' && block.input && typeof block.input === 'object')
+        content.push({ type: 'tool_use', id: block.id, name: block.name, input: block.input });
+      else if (block.type === 'tool_result' && typeof block.tool_use_id === 'string' && typeof block.content === 'string')
+        content.push({ type: 'tool_result', tool_use_id: block.tool_use_id, content: block.content.slice(0, 8000), ...(block.is_error ? { is_error: true } : {}) });
+      else return null;
+    }
+    out.push({ role: message.role, content });
+  }
+  return out[0].role === 'user' ? out : null;
+}
+
+// One step of the co-build agent. The browser owns the loop and the transcript; the worker
+// only adds the drawings, the tools and the key, so the engineer can stop between any two steps.
+async function agentTurn(request, env, url) {
+  if (request.headers.get('Origin') !== url.origin || !request.headers.get('Content-Type')?.startsWith('application/json')) {
+    return json({ error: 'Submit from this site.' }, 403);
+  }
+  let input;
+  try {
+    input = await boundedJson(request);
+  } catch (error) {
+    return json({ error: 'Invalid request, or the drawings exceed 10 MB.' }, error instanceof RangeError ? 413 : 400);
+  }
+  const { mode, credential, locale, pdf } = input ?? {};
+  const messages = cleanTranscript(input?.messages);
+  if (!messages || !['personal', 'trial'].includes(mode)) return json({ error: 'Invalid transcript.' }, 400);
+  if (!pdf || typeof pdf.data !== 'string' || pdf.data.length > Math.ceil(maxFile / 3) * 4 || !/^JVBERi0[A-Za-z0-9+/]*={0,2}$/.test(pdf.data)) {
+    return json({ error: 'Upload the drawing PDF (10 MB or less).' }, 400);
+  }
+  if (typeof credential !== 'string' || !/^[!-~]{1,512}$/.test(credential)) return json({ error: 'Enter an API key or trial code.' }, 400);
+  const key = mode === 'personal' ? credential : privateTrial(env, 'anthropic');
+  if (!key || (mode === 'trial' && credential !== env.SMARTBRIDGE_TRIAL_CODE)) return json({ error: 'Trial is not available, or the code is wrong.' }, 403);
+
+  // The drawings ride on the first user message and are cached, so later steps re-read them cheaply.
+  messages[0] = { role: 'user', content: [
+    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.data }, cache_control: { type: 'ephemeral' } },
+    ...messages[0].content,
+  ] };
+  const tools = agentTools.map((tool, index) => index === agentTools.length - 1 ? { ...tool, cache_control: { type: 'ephemeral' } } : tool);
+  const model = typeof env.SMARTBRIDGE_AGENT_MODEL === 'string' && env.SMARTBRIDGE_AGENT_MODEL ? env.SMARTBRIDGE_AGENT_MODEL : agentModel;
+  try {
+    const response = await fetch(providers.anthropic.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model, system: agentSystemPrompt(locale), tools, messages, max_tokens: 4000 }),
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!response.ok) {
+      if ([401, 403].includes(response.status)) return json({ error: mode === 'personal' ? 'The provider rejected the API key.' : 'The trial is unavailable right now.' }, 502);
+      if ([402, 429].includes(response.status)) return json({ error: 'Out of credit or too many requests. Try again later.' }, 429);
+      return json({ error: 'The provider could not process this step.' }, 502);
+    }
+    const result = await response.json();
+    if (!Array.isArray(result.content)) return json({ error: 'Empty response from the model.' }, 502);
+    return json({ message: { role: 'assistant', content: result.content.filter(block => blockTypes.has(block.type)) }, stopReason: result.stop_reason, model });
+  } catch {
+    return json({ error: 'Could not reach the AI provider, or the step timed out.' }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -128,6 +201,7 @@ export default {
       return json({ trial: { openai: Boolean(privateTrial(env, 'openai')), anthropic: Boolean(privateTrial(env, 'anthropic')) } });
     }
     if (url.pathname === '/api/ai/plan' && request.method === 'POST') return createPlan(request, env, url);
+    if (url.pathname === '/api/agent/turn' && request.method === 'POST') return agentTurn(request, env, url);
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
     if (!['GET', 'HEAD'].includes(request.method) || !Object.hasOwn(assets, path)) {
       return new Response('Not found', { status: 404 });
