@@ -146,6 +146,47 @@ class ConnectorAgentTest(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertIn("quota reached", json.loads(raw)["error"])
 
+    def test_fem_plugin_tasks_and_dashboard(self):
+        plugin = os.environ.get("FEM_TEST_PLUGIN", str(ROOT.parent / "engineer-ai-digitaltwinning002"))
+        if not (Path(plugin) / "tools" / "host.py").is_file():
+            self.skipTest("fem plugin checkout not available (set FEM_TEST_PLUGIN)")
+        tasks = Path(self.tmp.name) / "tasks"
+        with patch.object(connector, "FEM_TASKS", tasks), patch.object(connector, "confirm_plugin", lambda path: True), \
+                patch.object(connector, "find_abaqus", lambda: None):
+            status, raw = self.call("POST", "/fem/plugin", {"path": str(ROOT)})
+            self.assertEqual(status, 400, raw)
+            status, raw = self.call("POST", "/fem/plugin", {"path": plugin})
+            self.assertEqual(status, 200, raw)
+            env = json.loads(self.call("GET", "/fem/env")[1])
+            self.assertEqual(Path(env["plugin"]), Path(plugin).resolve())
+            self.assertTrue(env["version"])
+            self.assertEqual(self.call("POST", "/fem/tasks/open", {"name": "../x"})[0], 400)
+            status, raw = self.call("POST", "/fem/tasks/open", {"name": "Bridge_01"})
+            self.assertEqual(status, 200, raw)
+            port = json.loads(raw)["port"]
+            try:
+                self.assertTrue((tasks / "Bridge_01" / "inputs").is_dir())
+                listed = json.loads(self.call("GET", "/fem/tasks")[1])["tasks"]
+                self.assertEqual([(t["name"], t["port"]) for t in listed], [("Bridge_01", port)])
+                # Opening again reuses the running dashboard.
+                self.assertEqual(json.loads(self.call("POST", "/fem/tasks/open", {"name": "Bridge_01"})[1])["port"], port)
+
+                def page(path, headers):
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                    conn.request("GET", path, headers={"Host": "127.0.0.1:%d" % port, **headers})
+                    r = conn.getresponse()
+                    r.read()
+                    conn.close()
+                    return r.status
+                frame = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}
+                self.assertEqual(page("/start", frame), 200)
+                if "refusal" in (Path(plugin) / "tools" / "serve.py").read_text(encoding="utf-8"):
+                    self.assertEqual(page("/api/host", {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "script"}), 403)
+            finally:
+                status, raw = self.call("POST", "/fem/tasks/stop", {"name": "Bridge_01"})
+            self.assertTrue(json.loads(raw)["stopped"])
+            self.assertIsNone(json.loads(self.call("GET", "/fem/tasks")[1])["tasks"][0]["port"])
+
     def test_installer_knows_the_bundled_build(self):
         import importlib
         install = importlib.import_module("install")
