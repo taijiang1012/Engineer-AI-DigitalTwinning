@@ -38,6 +38,14 @@ Connects the AI and Abaqus on the engineer's own computer and tests them before 
 
 When it passes, Co-Build can run on the user's own **Claude Code**. The connector starts it with no tools, no MCP servers and no customizations (`--tools "" --safe-mode --strict-mcp-config`), so the page can only send it the drawings and the session and receive JSON tool calls back. A web page cannot install software, so the first run of the installer is always manual. The macOS disk image must be rebuilt on a Mac (`python3 scripts/local-assistant/build-launchers.py`); until then Macs get `local-assistant.zip`.
 
+## Modeling workbench (`#/workbench`)
+
+Brings the **fem plugin** (`taijiang1012/Engineer-AI-DigitalTwinning002`, forked from `Arlo011/Engineer-AI-DigitalTwinning`) into the website. In the plugin, Claude Code reads the drawings, builds the Abaqus model, solves it, compares it with measured modes and calibrates, with three engineer stops and a decision record. The engineer no longer opens Claude Code: the local connector finds the plugin, keeps one folder per task under `~/SmartBridge-FEM/`, and starts the plugin's dashboard (`tools/host.py`) for the task. The website shows that dashboard in a frame. Uploading files, answering the stops, the chat box, pausing and the results all happen there.
+
+![Modeling workbench with a task's fem dashboard](docs/screenshots/workbench.png)
+
+The page checks the plugin, Claude Code, PyMuPDF, Bash and Abaqus, and says how to fix what is missing. The plugin folder is set from the page and confirmed in a dialog on the computer. The plugin's dashboard refuses requests that other web sites make (see `serve.refusal` in the plugin).
+
 ## Key human–AI design decisions
 
 1. **The AI proposes, the person applies.** Assistant output (offline parser or GPT/Claude) is shown as a preview diff against the current parameters. Nothing changes the model until the user presses *Apply*, and every change can be undone.
@@ -90,6 +98,7 @@ The optional FastAPI event service lives in [`backend/`](backend/README.md).
 |---|---|
 | `src/cobuild/` | AI Co-Build: agent loop, tools, offline agent, 2D suspension-bridge solver, UI |
 | `worker/agentTools.js` | Tool definitions and system prompt sent to Claude |
+| `src/workbench/` | Modeling workbench: fem plugin checks, task folders, the task's dashboard in a frame |
 | `src/setup/` | One-click setup: connector client, check sequence, page |
 | `public/abaqus/smartbridge_connector.py` | Local connector (Abaqus jobs, pairing, agent sign-in, self-tests, local Claude steps) |
 | `src/task/` | Engineering task workspace (review, analysis, decisions) |
