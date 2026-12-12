@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import {
   FileUp,
   FlaskConical,
+  Sparkles,
   SlidersHorizontal,
   Map,
   CheckCircle2,
@@ -55,9 +56,9 @@ export default function Home() {
               <Link to="/projects" className="sb-action primary">
                 <FileUp size={18} />
                 {t("进入工程任务")}</Link>
-              <Link to="/projects" className="sb-action">
-                <FlaskConical size={18} />
-                {t("体验任务工作台")}</Link>
+              <Link to="/cobuild" className="sb-action">
+                <Sparkles size={18} />
+                {t("AI 协同建模")}</Link>
             </div>
             <p className="fa-scope">
               {t("支持浏览器矩形等效梁分析，以及本地 Abaqus 三维求解与结果报告导入。")}</p>
