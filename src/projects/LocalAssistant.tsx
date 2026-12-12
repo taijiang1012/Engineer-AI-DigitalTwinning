@@ -27,7 +27,8 @@ export default function LocalAssistant() {
   const [downloaded, setDownloaded] = useState(false);
   const awaitingInstall = useRef(false);
   const platform = navigator.platform.toLowerCase();
-  const installer = platform.includes("win") ? "Enable-Modeling.cmd" : platform.includes("mac") ? "Enable-Modeling.dmg" : "";
+  // The macOS disk image can only be rebuilt on a Mac; the zip always carries the current connector.
+  const installer = platform.includes("win") ? "Enable-Modeling.cmd" : platform.includes("mac") ? "local-assistant.zip" : "";
 
   useEffect(() => {
     let stopped = false;
@@ -93,6 +94,7 @@ export default function LocalAssistant() {
     <h2>{text("可选：连接本机 Abaqus 与个人 Agent","Optional: connect your computer for Abaqus and your own agent")}</h2>
     <p className="local-explainer">{text("浏览器内的建模、核对与梁分析不需要这一步。只有要在自己电脑上运行 Abaqus 三维求解，或让自己的 Claude Code / Codex 协助建模时，才需要安装本机助手并配对。",
       "Not needed for browser modeling, review, or the beam analysis. Install the local helper only if you want to run 3D Abaqus jobs on your own computer, or let your own Claude Code / Codex agent help with modeling.")}</p>
+    <p className="local-explainer"><a href="#/setup">{text("用“一键部署”检查并测试这台电脑 →","Check and test this computer with One-click setup →")}</a></p>
     <p role="status">{tools ? <span className="local-badges"><code>{tools.machine}</code><code>Python {tools.python}</code><span>Abaqus {tools.abaqus ? text("已检测到","detected") : text("未检测到","not detected")}</span></span>
       : !checked ? text("正在检测本机…","Checking this computer…")
       : busy && notice === "pairing" ? null

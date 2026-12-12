@@ -44,6 +44,9 @@
     "scripts/check-task-workflow.ts",
     "src/cobuild/**/*.ts",
     "src/cobuild/**/*.tsx",
-    "scripts/check-cobuild.ts"
+    "scripts/check-cobuild.ts",
+    "src/setup/**/*.ts",
+    "src/setup/**/*.tsx",
+    "scripts/check-setup.ts"
   ]
 }

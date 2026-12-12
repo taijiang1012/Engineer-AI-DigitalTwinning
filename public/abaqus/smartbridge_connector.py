@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 import zipfile
 
@@ -569,6 +570,144 @@ def start_agent_login(name):
     return True
 
 
+# Build of this connector. The setup page compares it with the build it expects and asks
+# the user to re-run the installer when the running connector is older.
+BUILD = "2026.12.2"
+FEATURES = ["selftest", "claude-turn"]
+AGENT_LOCKS = {"claude": threading.Lock(), "codex": threading.Lock()}
+MAX_TURN_BYTES = 16 * 1024 * 1024
+SELFTEST_TIMEOUT = 150
+TURN_TIMEOUT = 300
+# The website chooses the prompt, so the local agent gets no tools, no MCP servers and no
+# customizations: it can only read what it is sent and answer in the requested JSON shape.
+CLAUDE_FLAGS = ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", "sonnet"]
+
+
+def agent_command(name):
+    """Command prefix for an agent CLI, without going through cmd.exe quoting on Windows."""
+    program = agent_program(name)
+    if not program:
+        return None
+    if os.name == "nt" and program.lower().endswith((".cmd", ".bat")):
+        modules = Path(program).parent / "node_modules"
+        if name == "claude":
+            native = modules / "@anthropic-ai" / "claude-code" / "bin" / "claude.exe"
+            return [str(native)] if native.is_file() else None
+        script = modules / "@openai" / "codex" / "bin" / "codex.js"
+        node = shutil.which("node")
+        return [node, str(script)] if node and script.is_file() else None
+    return [program]
+
+
+def agent_version(command):
+    try:
+        out = subprocess.run([*command, "--version"], capture_output=True, text=True, errors="replace", timeout=15,
+                             stdin=subprocess.DEVNULL)
+        return (out.stdout or out.stderr).strip().splitlines()[0][:80] if (out.stdout or out.stderr).strip() else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def claude_result(stdout):
+    """Pick the final result record from Claude Code's json or stream-json output."""
+    records = []
+    try:
+        records = [json.loads(stdout)]
+    except ValueError:
+        for line in stdout.splitlines():
+            try:
+                records.append(json.loads(line))
+            except ValueError:
+                continue
+    final = next((r for r in reversed(records) if isinstance(r, dict) and r.get("type") == "result"), None)
+    if final is None:
+        raise RuntimeError("Claude Code returned no result.")
+    if final.get("is_error") or final.get("subtype") != "success":
+        raise RuntimeError("Claude Code: " + str(final.get("result") or final.get("subtype") or "error")[:400])
+    structured = final.get("structured_output")
+    if not isinstance(structured, dict):
+        raise RuntimeError("Claude Code did not return the requested JSON.")
+    return structured
+
+
+def run_claude(system, schema, text=None, content=None, timeout=TURN_TIMEOUT):
+    command = agent_command("claude")
+    if not command:
+        raise FileNotFoundError("claude")
+    with tempfile.TemporaryDirectory(prefix="smartbridge-agent-") as folder:
+        system_file = Path(folder) / "system.txt"
+        system_file.write_text(system, encoding="utf-8")
+        args = [*command, *CLAUDE_FLAGS, "--system-prompt-file", str(system_file), "--json-schema", json.dumps(schema)]
+        if content is None:
+            args += ["--output-format", "json"]
+            stdin = text
+        else:
+            args += ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+            stdin = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
+        result = subprocess.run(args, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                timeout=timeout, cwd=folder)
+    try:
+        return claude_result(result.stdout)
+    except RuntimeError:
+        if result.returncode and result.stderr.strip():
+            raise RuntimeError("Claude Code: " + result.stderr.strip().splitlines()[-1][:400])
+        raise
+
+
+def agent_selftest(name):
+    """Send a one-line question with a random token and check that the answer carries it back."""
+    command = agent_command(name)
+    if not command:
+        raise FileNotFoundError(name)
+    token = "SB-" + secrets.token_hex(4)
+    started = time.monotonic()
+    if name == "claude":
+        answer = run_claude("You are a connectivity check. Do exactly what the user asks.",
+                            {"type": "object", "properties": {"token": {"type": "string"}}, "required": ["token"]},
+                            text="Put this token in the token field: " + token, timeout=SELFTEST_TIMEOUT).get("token", "")
+    else:
+        with tempfile.TemporaryDirectory(prefix="smartbridge-agent-") as folder:
+            last = Path(folder) / "last.txt"
+            result = subprocess.run([*command, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+                                     "--color", "never", "-o", str(last), "Reply with exactly this token and nothing else: " + token],
+                                    capture_output=True, text=True, errors="replace", timeout=SELFTEST_TIMEOUT,
+                                    cwd=folder, stdin=subprocess.DEVNULL)
+            answer = last.read_text(encoding="utf-8", errors="replace") if last.is_file() else ""
+            if not answer and result.returncode:
+                lines = (result.stderr or result.stdout).strip().splitlines()
+                raise RuntimeError("Codex: " + (lines[-1][:400] if lines else "exit " + str(result.returncode)))
+    ok = token in answer
+    return {"agent": name, "ok": ok, "seconds": round(time.monotonic() - started, 1), "version": agent_version(command),
+            **({} if ok else {"detail": "The answer did not contain the test token."})}
+
+
+def turn_content(body):
+    """Validate a co-build step sent by the page: text blocks and at most one PDF document."""
+    if not isinstance(body, dict) or not isinstance(body.get("system"), str) or len(body["system"]) > 40000:
+        raise ValueError("Invalid system prompt.")
+    if not isinstance(body.get("schema"), dict):
+        raise ValueError("Invalid schema.")
+    content = body.get("content")
+    if not isinstance(content, list) or not 1 <= len(content) <= 20:
+        raise ValueError("Invalid content.")
+    documents = 0
+    for block in content:
+        if not isinstance(block, dict):
+            raise ValueError("Invalid content.")
+        if block.get("type") == "text" and isinstance(block.get("text"), str) and len(block["text"]) <= 400000 and len(block) == 2:
+            continue
+        source = block.get("source")
+        if (block.get("type") == "document" and isinstance(source, dict) and source.get("type") == "base64"
+                and source.get("media_type") == "application/pdf" and isinstance(source.get("data"), str)
+                and re.fullmatch(r"JVBERi0[A-Za-z0-9+/]*={0,2}", source["data"]) and set(block) <= {"type", "source"}):
+            documents += 1
+            continue
+        raise ValueError("Only text and one PDF document are accepted.")
+    if documents > 1:
+        raise ValueError("Only one PDF document is accepted.")
+    return body["system"], body["schema"], content
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body=None, artifact=None):
         self.send_response(code)
@@ -607,16 +746,21 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def do_OPTIONS(self):
-        endpoint = self.path in ("/assistant/pair", "/assistant/tools", "/assistant/codex/login", "/assistant/claude/login", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or re.fullmatch(r"/jobs/[a-f0-9]{32}(?:/artifacts/(?:inp|cae))?", self.path)
+        endpoint = self.path in ("/assistant/pair", "/assistant/tools", "/assistant/info", "/assistant/codex/login", "/assistant/claude/login",
+                                 "/assistant/codex/selftest", "/assistant/claude/selftest", "/assistant/claude/turn", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or re.fullmatch(r"/jobs/[a-f0-9]{32}(?:/artifacts/(?:inp|cae))?", self.path)
         self.reply(204 if self.allowed_origin() and endpoint else 403)
 
     def do_GET(self):
         if ASSISTANT and self.path == "/assistant/version" and self.allowed_origin():
+            # Kept byte-for-byte for older installers, which compare this exact response.
             return self.reply(200, {"version": 1})
+        if ASSISTANT and self.path == "/assistant/info" and self.allowed_origin():
+            return self.reply(200, {"version": 1, "build": BUILD, "features": FEATURES})
         if self.authorized():
             if ASSISTANT and self.path == "/assistant/tools":
                 self.reply(200, {"machine": platform.node(), "python": platform.python_version(),
-                                 "abaqus": bool(find_abaqus()), "codex": agent_status("codex"), "claude": agent_status("claude")})
+                                 "abaqus": bool(find_abaqus()), "codex": agent_status("codex"), "claude": agent_status("claude"),
+                                 "build": BUILD})
             elif self.path == "/status":
                 self.reply(200, {"abaqusAvailable": bool(find_abaqus()), "demoAvailable": True,
                                  "jobProtocol": 1, "bridge": BRIDGE_META, "measurementsAvailable": MEASUREMENTS is not None,
@@ -686,6 +830,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200 if started else 404, {"started": started})
             except OSError:
                 return self.reply(503)
+        if ASSISTANT and (match := re.fullmatch(r"/assistant/(claude|codex)/selftest", self.path)):
+            return self.agent_route(match.group(1), lambda: agent_selftest(match.group(1)), SELFTEST_TIMEOUT)
+        if ASSISTANT and self.path == "/assistant/claude/turn":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if self.headers.get("Transfer-Encoding") or not 0 < size <= MAX_TURN_BYTES:
+                    raise ValueError("Request too large.")
+                system, schema, content = turn_content(json.loads(self.rfile.read(size)))
+            except ValueError as exc:
+                return self.reply(400, {"error": str(exc)})
+            return self.agent_route("claude", lambda: {"result": run_claude(system, schema, content=content)}, TURN_TIMEOUT)
         if self.path == "/fem/review" and FEM_HOST_PORT is not None:
             self.submit_fem_review()
             return
@@ -729,6 +884,21 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             SOLVING.release()
 
+
+    def agent_route(self, name, work, timeout):
+        lock = AGENT_LOCKS[name]
+        if not lock.acquire(blocking=False):
+            return self.reply(409, {"error": name + " is busy with another request."})
+        try:
+            return self.reply(200, work())
+        except FileNotFoundError:
+            return self.reply(404, {"error": name + " CLI was not found on this computer."})
+        except subprocess.TimeoutExpired:
+            return self.reply(504, {"error": name + " did not answer within " + str(timeout) + " s."})
+        except (OSError, RuntimeError) as exc:
+            return self.reply(502, {"error": str(exc)})
+        finally:
+            lock.release()
 
     def submit_fem_review(self):
         try:

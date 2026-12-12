@@ -9,12 +9,15 @@ import { reference } from "./drawing";
 import type { AnalysisRun, LoadCaseName } from "./fe";
 import type { Component } from "./model";
 import { offlineAgent } from "./offline";
+import { localClaudeTransport } from "./localClaude";
+import { storedKey } from "../setup/connector";
+import { savedSetup } from "../setup/runner";
 import { pendingQuestion, stageList, type Session, type Stage } from "./session";
 import "./cobuild.css";
 
 const Scene = lazy(() => import("./Scene"));
 
-type Setup = { transport: "offline" | "claude"; mode: "personal" | "trial"; credential: string; pdf?: { name: string; data: string } };
+type Setup = { transport: "offline" | "claude" | "local"; mode: "personal" | "trial"; credential: string; pdf?: { name: string; data: string } };
 
 const stageNames: Record<Stage, [string, string]> = {
   read: ["读图", "Read drawings"],
@@ -52,7 +55,8 @@ export default function CoBuild() {
   const en = locale === "en";
   const T = (zh: string, en_: string) => (en ? en_ : zh);
   const { dark } = useTheme();
-  const [setup, setSetup] = useState<Setup>({ transport: "offline", mode: "personal", credential: "" });
+  const localReady = Boolean(savedSetup()?.agents.claude?.ok && storedKey());
+  const [setup, setSetup] = useState<Setup>({ transport: localReady ? "local" : "offline", mode: "personal", credential: "" });
   const [agent, setAgent] = useState<CoBuildAgent | null>(null);
   const [selected, setSelected] = useState<string>();
   const [fitKey, setFitKey] = useState(0);
@@ -60,6 +64,8 @@ export default function CoBuild() {
   const start = () => {
     const transport: Transport = setup.transport === "offline"
       ? offlineAgent(en ? "en" : "zh-CN")
+      : setup.transport === "local"
+      ? localClaudeTransport({ key: storedKey(), locale: en ? "en" : "zh-CN", pdf: setup.pdf! })
       : claudeTransport({ mode: setup.mode, credential: setup.credential, locale: en ? "en" : "zh-CN", pdf: setup.pdf! });
     const next = new CoBuildAgent(transport, { locale: en ? "en" : "zh-CN" });
     setAgent(next);
@@ -73,14 +79,24 @@ export default function CoBuild() {
     <div className="cb-app">
       <WorkbenchHeader />
       {agent ? <Studio key={String(fitKey)} agent={agent} T={T} dark={dark} selected={selected} setSelected={setSelected} fitKey={fitKey} onReset={reset} />
-        : <SetupCard T={T} setup={setup} setSetup={setSetup} onStart={start} />}
+        : <SetupCard T={T} setup={setup} setSetup={setSetup} onStart={start} localReady={localReady} />}
     </div>
   );
 }
 
-function SetupCard({ T, setup, setSetup, onStart }: { T: (zh: string, en: string) => string; setup: Setup; setSetup: (s: Setup) => void; onStart: () => void }) {
+function SetupCard({ T, setup, setSetup, onStart, localReady }: { T: (zh: string, en: string) => string; setup: Setup; setSetup: (s: Setup) => void; onStart: () => void; localReady: boolean }) {
   const [reading, setReading] = useState(false);
-  const ready = setup.transport === "offline" || (!!setup.pdf && setup.credential.trim().length > 0);
+  const ready = setup.transport === "offline" || (setup.transport === "local" ? !!setup.pdf && localReady : !!setup.pdf && setup.credential.trim().length > 0);
+  const pdfInput = (
+    <label>{T("结构图纸 PDF（10 MB 以内）", "Structural drawings PDF (10 MB or less)")}
+      <input type="file" accept="application/pdf" onChange={async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setReading(true);
+        try { setSetup({ ...setup, pdf: { name: file.name, data: await readFile(file) } }); } finally { setReading(false); }
+      }} />
+    </label>
+  );
   return (
     <main className="cb-setup">
       <section>
@@ -97,20 +113,20 @@ function SetupCard({ T, setup, setSetup, onStart }: { T: (zh: string, en: string
           <input type="radio" checked={setup.transport === "offline"} onChange={() => setSetup({ ...setup, transport: "offline" })} />
           <span><b>{T("离线演示", "Offline demo")}</b>{T("不需要密钥。使用已从图纸整理出的数据，按固定步骤建模，会问 4 个图纸里确实存在的问题，只理解少数几类指令。", "No key needed. Uses values already taken from the drawings, follows a fixed plan, asks the 4 questions the drawings really leave open, and understands only a few kinds of instruction.")}</span>
         </label>
+        <label className={"cb-choice" + (setup.transport === "local" ? " on" : "") + (localReady ? "" : " off")}>
+          <input type="radio" checked={setup.transport === "local"} disabled={!localReady} onChange={() => setSetup({ ...setup, transport: "local" })} />
+          <span><b>{T("我电脑上的 Claude Code", "Claude Code on my computer")}</b>{localReady
+            ? T("通过一键部署连接，用你自己的 Claude 账号读图建模。Claude Code 在本机以无工具模式运行，只能读你上传的图纸、按格式回答。", "Connected through One-click setup; uses your own Claude account. Claude Code runs with no tools: it can only read the drawings you upload and answer in the required format.")
+            : <>{T("先完成", "Complete ")}<a href="#/setup">{T("一键部署", "One-click setup")}</a>{T("并通过 Claude Code 测试。", " with a passing Claude Code test first.")}</>}</span>
+        </label>
+        {setup.transport === "local" && <div className="cb-fields">{pdfInput}</div>}
         <label className={"cb-choice" + (setup.transport === "claude" ? " on" : "")}>
           <input type="radio" checked={setup.transport === "claude"} onChange={() => setSetup({ ...setup, transport: "claude" })} />
-          <span><b>Claude</b>{T("Claude 直接读你上传的 PDF 图纸，自己决定步骤和提问，能处理任意文字指令。每一步都会调用一次 API。", "Claude reads the PDF you upload, plans its own steps and questions, and handles any instruction. Each step is one API call.")}</span>
+          <span><b>{T("Claude（网站 API Key）", "Claude (site API key)")}</b>{T("Claude 直接读你上传的 PDF 图纸，自己决定步骤和提问，能处理任意文字指令。每一步都会调用一次 API。", "Claude reads the PDF you upload, plans its own steps and questions, and handles any instruction. Each step is one API call.")}</span>
         </label>
         {setup.transport === "claude" && (
           <div className="cb-fields">
-            <label>{T("结构图纸 PDF（10 MB 以内）", "Structural drawings PDF (10 MB or less)")}
-              <input type="file" accept="application/pdf" onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                setReading(true);
-                try { setSetup({ ...setup, pdf: { name: file.name, data: await readFile(file) } }); } finally { setReading(false); }
-              }} />
-            </label>
+            {pdfInput}
             <div className="cb-row">
               <label><input type="radio" checked={setup.mode === "personal"} onChange={() => setSetup({ ...setup, mode: "personal" })} /> {T("我的 Anthropic API Key", "My Anthropic API key")}</label>
               <label><input type="radio" checked={setup.mode === "trial"} onChange={() => setSetup({ ...setup, mode: "trial" })} /> {T("实验访问码", "Lab trial code")}</label>

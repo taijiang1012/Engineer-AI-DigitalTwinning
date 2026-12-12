@@ -25,6 +25,19 @@ Generative modeling tools are usually a black box: you get a finished model and 
 
 Two agents drive the same loop: **Claude** (reads the uploaded PDF through `/api/agent/turn`, key kept server-side or supplied per request) and an **offline demo agent** that replays a fixed plan from values already read from the drawings and only understands a few instructions. The example drawings are not in this repository; see `src/cobuild/drawing.ts` for the values used and the sheets they came from.
 
+## One-click setup (`#/setup`)
+
+Connects the AI and Abaqus on the engineer's own computer and tests them before any modeling starts. One button runs four checks and only stops where a person has to act:
+
+![One-click setup after all checks passed](docs/screenshots/setup-complete.png)
+
+1. **Local helper**: finds the connector on `127.0.0.1:8789`; if it is missing or older than this page expects, offers the installer and continues by itself once it is running. The installer replaces an older connector.
+2. **Pairing**: reuses this browser's pairing or asks for approval in a dialog on the computer.
+3. **AI test**: sends a question with a random token through Claude Code and/or Codex (the user's own sign-in) and checks the answer carries the token back.
+4. **Abaqus test**: solves the connector's small modal beam model and shows the frequencies.
+
+When it passes, Co-Build can run on the user's own **Claude Code**. The connector starts it with no tools, no MCP servers and no customizations (`--tools "" --safe-mode --strict-mcp-config`), so the page can only send it the drawings and the session and receive JSON tool calls back. A web page cannot install software, so the first run of the installer is always manual. The macOS disk image must be rebuilt on a Mac (`python3 scripts/local-assistant/build-launchers.py`); until then Macs get `local-assistant.zip`.
+
 ## Key human–AI design decisions
 
 1. **The AI proposes, the person applies.** Assistant output (offline parser or GPT/Claude) is shown as a preview diff against the current parameters. Nothing changes the model until the user presses *Apply*, and every change can be undone.
@@ -65,7 +78,7 @@ npm install
 cp .env.example .env.local
 npm run dev          # http://localhost:4174
 npm run check        # type checks + state, solver and workflow tests
-npm run check:abaqus # Abaqus runner / ODB extraction tests (Python)
+npm run check:abaqus # Abaqus runner, ODB extraction and connector agent tests (Python)
 npm run build        # production build in dist/
 ```
 
@@ -77,6 +90,8 @@ The optional FastAPI event service lives in [`backend/`](backend/README.md).
 |---|---|
 | `src/cobuild/` | AI Co-Build: agent loop, tools, offline agent, 2D suspension-bridge solver, UI |
 | `worker/agentTools.js` | Tool definitions and system prompt sent to Claude |
+| `src/setup/` | One-click setup: connector client, check sequence, page |
+| `public/abaqus/smartbridge_connector.py` | Local connector (Abaqus jobs, pairing, agent sign-in, self-tests, local Claude steps) |
 | `src/task/` | Engineering task workspace (review, analysis, decisions) |
 | `src/modeling/` | Modeling studio, 3D scene, beam solver, analysis linking |
 | `src/projects/` | Project list, import, Abaqus connector, modal calibration |
