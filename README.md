@@ -10,6 +10,21 @@ A human-in-the-loop workspace for building and checking bridge models with AI he
 
 AI tools can now read drawings and suggest structural model parameters, but in engineering a wrong value that nobody notices is worse than no help at all. The question this prototype explores is: **where should a person stay in control when an AI helps build an engineering model, and how do we make that control cheap enough that people actually use it?**
 
+## AI Co-Build (`#/cobuild`)
+
+Generative modeling tools are usually a black box: you get a finished model and can only correct it in text. The co-build page makes the AI build the model **in front of the engineer, one tool call at a time**:
+
+- **Every step is visible.** Each component the AI places appears in the 3D view and in a step list with the drawing sheets it came from. Values the AI is unsure of are highlighted for review.
+- **The AI stops and asks.** When the drawings are missing a value or contradict each other (cable anchorage, cable area, slab concrete, end supports in the example), it pauses with 2–4 concrete options and its recommendation.
+- **Pause and redirect at any time.** The engineer's instruction interrupts the plan: steps the AI had not run yet are dropped and it re-plans around the instruction.
+- **Point at a part and ask.** Clicking a component sends the instruction about that component.
+- **Every change is analysed and compared.** A 2D cable–hanger–girder model (cable with tension stiffening) runs DL, SIDL+LL and TL; each run is compared with any earlier run and with the design office's tables.
+![AI Co-Build: the AI stops to ask about the slab concrete while building](docs/screenshots/cobuild-question.png)
+
+- **Research log.** The full interaction (steps, questions, answers, instructions, pauses, analysis runs, transcript) exports as JSON.
+
+Two agents drive the same loop: **Claude** (reads the uploaded PDF through `/api/agent/turn`, key kept server-side or supplied per request) and an **offline demo agent** that replays a fixed plan from values already read from the drawings and only understands a few instructions. The example drawings are not in this repository; see `src/cobuild/drawing.ts` for the values used and the sheets they came from.
+
 ## Key human–AI design decisions
 
 1. **The AI proposes, the person applies.** Assistant output (offline parser or GPT/Claude) is shown as a preview diff against the current parameters. Nothing changes the model until the user presses *Apply*, and every change can be undone.
@@ -39,7 +54,7 @@ AI tools can now read drawings and suggest structural model parameters, but in e
 
 ## Limits (read before judging the numbers)
 
-All bridges, inspections, loads and results in the demo are **synthetic**. The browser solver models one rectangular beam, not a whole bridge, and nothing here is an engineering assessment. The hosted site does not run Abaqus. Project data is stored in your browser only.
+Apart from the co-build example, all bridges, inspections, loads and results in the demo are **synthetic**. The co-build solver is a linear 2D model of one cable plane with point loads at the hangers and no self-weight; it lands within roughly 10–25% of the design office's cable tensions and displacements, which is useful for comparing edits but is not a design check. The browser solver models one rectangular beam, not a whole bridge, and nothing here is an engineering assessment. The hosted site does not run Abaqus. Project data is stored in your browser only.
 
 ## Run locally
 
@@ -60,6 +75,8 @@ The optional FastAPI event service lives in [`backend/`](backend/README.md).
 
 | Path | What it is |
 |---|---|
+| `src/cobuild/` | AI Co-Build: agent loop, tools, offline agent, 2D suspension-bridge solver, UI |
+| `worker/agentTools.js` | Tool definitions and system prompt sent to Claude |
 | `src/task/` | Engineering task workspace (review, analysis, decisions) |
 | `src/modeling/` | Modeling studio, 3D scene, beam solver, analysis linking |
 | `src/projects/` | Project list, import, Abaqus connector, modal calibration |
