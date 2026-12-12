@@ -47,6 +47,7 @@
     "scripts/check-cobuild.ts",
     "src/setup/**/*.ts",
     "src/setup/**/*.tsx",
-    "scripts/check-setup.ts"
+    "scripts/check-setup.ts",
+    "src/workbench/**/*.tsx"
   ]
 }

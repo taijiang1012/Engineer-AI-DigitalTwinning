@@ -149,7 +149,8 @@ export default function Setup() {
               {!result.agents.claude?.ok && result.agents.codex?.ok && <p className="su-note">{T("协同建模需要直接读 PDF 图纸，目前只支持本机 Claude Code 或网站的 API Key 模式；Codex 可用于其他建模助手功能。", "Co-Build reads the PDF drawings directly, which currently works with local Claude Code or the site's API-key mode; Codex is available to the other modeling assistant features.")}</p>}
               <div className="su-actions">
                 <button className="su-primary" onClick={() => navigate("/cobuild")}><Upload size={18} /> {T("上传图纸，开始 AI 协同建模", "Upload drawings and start AI Co-Build")}</button>
-                <button onClick={() => navigate("/projects")}><Wrench size={16} /> {T("导入建模数据（工程任务）", "Import model data (Engineering Tasks)")}</button>
+                {result.abaqus && "frequencies" in result.abaqus && <button onClick={() => navigate("/workbench")}><Wrench size={16} /> {T("打开建模工作台（Abaqus 建模与校准）", "Open the workbench (Abaqus modeling and calibration)")}</button>}
+                <button onClick={() => navigate("/projects")}>{T("导入建模数据（工程任务）", "Import model data (Engineering Tasks)")}</button>
               </div>
             </> : <>
               <h2><Cpu size={22} /> {T("还没有完成", "Not ready yet")}</h2>

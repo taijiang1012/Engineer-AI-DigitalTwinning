@@ -19,6 +19,7 @@ const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
 const LiveWorkspace = lazy(() => import("./live/LiveWorkspace"));
 const CoBuild = lazy(() => import("./cobuild/CoBuild"));
 const Setup = lazy(() => import("./setup/Setup"));
+const Workbench = lazy(() => import("./workbench/Workbench"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -75,6 +76,14 @@ function AppRoutes() {
               element={
                 <Suspense fallback={<StateCard title={t("正在加载一键部署…")} />}>
                   <Setup />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/workbench"
+              element={
+                <Suspense fallback={<StateCard title={t("正在加载建模工作台…")} />}>
+                  <Workbench />
                 </Suspense>
               }
             />

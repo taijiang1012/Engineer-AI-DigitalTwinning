@@ -6,7 +6,7 @@ export const connectorUrl = "http://127.0.0.1:8789";
 /** The connector only answers pages from this origin (ORIGIN in smartbridge_connector.py). */
 export const siteOrigin = "https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site";
 /** The connector build this page needs (BUILD in smartbridge_connector.py). */
-export const expectedBuild = "2026.12.2";
+export const expectedBuild = "2026.12.3";
 const pairingKey = "engineer-ai.local-pair.v1";
 
 export type AgentName = "claude" | "codex";
@@ -90,3 +90,15 @@ export function installerFor(platform: string) {
   if (p.includes("mac")) return { file: "local-assistant.zip", os: "mac" as const };
   return null;
 }
+
+// fem plugin (Abaqus modeling and calibration by Claude Code), run per task by the connector.
+export type FemEnv = { plugin: string | null; version: string; python: string; pymupdf: boolean; bash: boolean; claude: AgentStatus; abaqus: boolean; tasksRoot: string };
+export type FemTask = { name: string; started: boolean; port: number | null; inputs: number };
+
+export const fem = {
+  env: (key: string) => call<FemEnv>("/fem/env", { key, timeout: 60000 }),
+  tasks: (key: string) => call<{ tasks: FemTask[]; root: string }>("/fem/tasks", { key, timeout: 15000 }),
+  setPlugin: (key: string, path: string) => call<{ plugin: string; version: string }>("/fem/plugin", { method: "POST", key, body: JSON.stringify({ path }), timeout: 100000 }),
+  open: (key: string, name: string) => call<{ name: string; port: number }>("/fem/tasks/open", { method: "POST", key, body: JSON.stringify({ name }), timeout: 40000 }),
+  stop: (key: string, name: string) => call<{ stopped: boolean }>("/fem/tasks/stop", { method: "POST", key, body: JSON.stringify({ name }), timeout: 20000 }),
+};

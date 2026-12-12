@@ -572,8 +572,8 @@ def start_agent_login(name):
 
 # Build of this connector. The setup page compares it with the build it expects and asks
 # the user to re-run the installer when the running connector is older.
-BUILD = "2026.12.2"
-FEATURES = ["selftest", "claude-turn"]
+BUILD = "2026.12.3"
+FEATURES = ["selftest", "claude-turn", "fem"]
 AGENT_LOCKS = {"claude": threading.Lock(), "codex": threading.Lock()}
 MAX_TURN_BYTES = 16 * 1024 * 1024
 SELFTEST_TIMEOUT = 150
@@ -708,6 +708,174 @@ def turn_content(body):
     return body["system"], body["schema"], content
 
 
+# The fem plugin (Engineer-AI-DigitalTwinning002): Claude Code builds, solves and calibrates Abaqus models in a task
+# folder while the engineer works on the plugin's own dashboard (tools/host.py). The connector finds the plugin, keeps
+# the task folders under one root and starts a dashboard per task; the website shows that dashboard in a frame.
+FEM_TASKS = Path.home() / "SmartBridge-FEM"
+FEM_HOSTS = {}
+FEM_LOCK = threading.Lock()
+TASK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
+
+
+def fem_plugin_version(folder):
+    """Version of the fem plugin in this folder, or "" when it is not one."""
+    try:
+        folder = Path(folder)
+        manifest = json.loads((folder / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        if manifest.get("name") == "fem" and (folder / "tools" / "host.py").is_file():
+            return str(manifest.get("version") or "?")
+    except (OSError, ValueError, TypeError):
+        pass
+    return ""
+
+
+def fem_plugin():
+    try:
+        saved = json.loads((ASSISTANT_DIR / "fem.json").read_text(encoding="utf-8")).get("plugin")
+    except (OSError, ValueError, AttributeError):
+        saved = None
+    candidates = [saved, os.environ.get("FEM_PLUGIN"), Path.home() / "fem-copilot", "D:/fem-copilot", "C:/fem-copilot",
+                  Path.home() / "Engineer-AI-DigitalTwinning002"]
+    plugins = Path.home() / ".claude" / "plugins"
+    if plugins.is_dir():
+        candidates += sorted(p.parent.parent for p in plugins.glob("*/*/*/.claude-plugin/plugin.json"))
+        candidates += sorted(p.parent.parent for p in plugins.glob("*/*/.claude-plugin/plugin.json"))
+    for folder in candidates:
+        if folder and fem_plugin_version(folder):
+            return str(Path(folder).resolve())
+    return None
+
+
+def python_for_fem():
+    """A console Python (not pythonw) so the dashboard and its Claude Code session can run without windows popping up."""
+    exe = Path(sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").is_file():
+        return str(exe.parent / "python.exe")
+    return sys.executable
+
+
+def fem_env():
+    plugin = fem_plugin()
+    python = python_for_fem()
+    try:
+        fitz = subprocess.run([python, "-c", "import fitz"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        fitz = False
+    bash = shutil.which("bash") is not None or (os.name == "nt" and Path(r"C:\Program Files\Git\bin\bash.exe").is_file())
+    return {"plugin": plugin, "version": fem_plugin_version(plugin) if plugin else "", "python": python, "pymupdf": fitz,
+            "bash": bash, "claude": agent_status("claude"), "abaqus": bool(find_abaqus()), "tasksRoot": str(FEM_TASKS)}
+
+
+def fem_host_alive(port):
+    try:
+        conn = HTTPConnection("127.0.0.1", port, timeout=2)
+        conn.request("GET", "/api/host", headers={"Host": "127.0.0.1:%d" % port})
+        ok = conn.getresponse().status == 200
+        conn.close()
+        return ok
+    except (OSError, HTTPException):
+        return False
+
+
+def fem_tasks():
+    tasks = []
+    if FEM_TASKS.is_dir():
+        for folder in sorted(FEM_TASKS.iterdir()):
+            if folder.is_dir() and TASK_NAME.fullmatch(folder.name) and (folder / "inputs").is_dir():
+                with FEM_LOCK:
+                    host = FEM_HOSTS.get(folder.name)
+                running = host is not None and host["proc"].poll() is None
+                tasks.append({"name": folder.name, "started": (folder / "workspace" / "fem-workspace.json").is_file(),
+                              "port": host["port"] if running else None,
+                              "inputs": sum(1 for f in (folder / "inputs").rglob("*") if f.is_file())})
+    return tasks
+
+
+def free_port():
+    import socket
+    for port in range(8700, 8800):
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise RuntimeError("No free port between 8700 and 8799.")
+
+
+def fem_open(name):
+    """Create the task folder if needed and make sure its dashboard is running; returns where it is."""
+    if not isinstance(name, str) or not TASK_NAME.fullmatch(name):
+        raise ValueError("Task names use letters, digits, - and _ (up to 40).")
+    plugin = fem_plugin()
+    if not plugin:
+        raise FileNotFoundError("fem plugin")
+    task = FEM_TASKS / name
+    (task / "inputs").mkdir(parents=True, exist_ok=True)
+    with FEM_LOCK:
+        host = FEM_HOSTS.get(name)
+        if host and host["proc"].poll() is None and fem_host_alive(host["port"]):
+            return {"name": name, "port": host["port"]}
+        port = free_port()
+        python = python_for_fem()
+        env = dict(os.environ, FEM_NO_OPEN="1", FEM_PYTHON=python, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        claude = agent_command("claude")
+        if claude and len(claude) == 1:
+            env["FEM_CLAUDE"] = claude[0]  # the same Claude Code that passed the setup test
+        log = open(task / "dashboard.log", "ab")
+        proc = subprocess.Popen([python, str(Path(plugin) / "tools" / "host.py"), "--task", str(task), "--port", str(port)],
+                                cwd=str(task), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                creationflags=0x08000000 if os.name == "nt" else 0)
+        log.close()
+        FEM_HOSTS[name] = {"proc": proc, "port": port}
+    for _ in range(80):
+        if fem_host_alive(port):
+            return {"name": name, "port": port}
+        if proc.poll() is not None:
+            break
+        time.sleep(0.25)
+    tail = (task / "dashboard.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()[-3:]
+    raise RuntimeError("The fem dashboard did not start. " + " ".join(tail))
+
+
+def fem_stop(name):
+    with FEM_LOCK:
+        host = FEM_HOSTS.pop(name, None)
+    if host and host["proc"].poll() is None:
+        host["proc"].terminate()
+        try:
+            host["proc"].wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            host["proc"].kill()
+    return {"name": name, "stopped": bool(host)}
+
+
+def confirm_plugin(path):
+    message = "Use the fem plugin in " + str(path)[:200] + " for modeling from Engineer-AI-DigitalTwinning?"
+    if os.name == "nt":
+        import ctypes
+        return ctypes.windll.user32.MessageBoxW(None, message, "fem plugin", 0x40024) == 6
+    if sys.platform == "darwin":
+        dialog = 'display dialog "' + message.replace('"', "'") + '" buttons {"Cancel", "Allow"} default button "Cancel" with title "fem plugin"'
+        return subprocess.run(["/usr/bin/osascript", "-e", dialog], capture_output=True, timeout=90).returncode == 0
+    return False
+
+
+def fem_set_plugin(path):
+    """The engineer points to the plugin folder; it is used only after they confirm on this computer."""
+    if not isinstance(path, str) or not path.strip() or len(path) > 400:
+        raise ValueError("Give the folder of the fem plugin.")
+    folder = Path(path.strip()).expanduser()
+    if not fem_plugin_version(folder):
+        raise ValueError("This folder is not the fem plugin (no .claude-plugin/plugin.json named fem with tools/host.py).")
+    if not confirm_plugin(folder.resolve()):
+        raise PermissionError("Not confirmed on this computer.")
+    pending = ASSISTANT_DIR / "fem.pending"
+    pending.write_text(json.dumps({"plugin": str(folder.resolve())}), encoding="utf-8")
+    pending.replace(ASSISTANT_DIR / "fem.json")
+    return {"plugin": str(folder.resolve()), "version": fem_plugin_version(folder)}
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body=None, artifact=None):
         self.send_response(code)
@@ -747,7 +915,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         endpoint = self.path in ("/assistant/pair", "/assistant/tools", "/assistant/info", "/assistant/codex/login", "/assistant/claude/login",
-                                 "/assistant/codex/selftest", "/assistant/claude/selftest", "/assistant/claude/turn", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or re.fullmatch(r"/jobs/[a-f0-9]{32}(?:/artifacts/(?:inp|cae))?", self.path)
+                                 "/assistant/codex/selftest", "/assistant/claude/selftest", "/assistant/claude/turn",
+                                 "/fem/env", "/fem/tasks", "/fem/plugin", "/fem/tasks/open", "/fem/tasks/stop", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or re.fullmatch(r"/jobs/[a-f0-9]{32}(?:/artifacts/(?:inp|cae))?", self.path)
         self.reply(204 if self.allowed_origin() and endpoint else 403)
 
     def do_GET(self):
@@ -761,6 +930,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"machine": platform.node(), "python": platform.python_version(),
                                  "abaqus": bool(find_abaqus()), "codex": agent_status("codex"), "claude": agent_status("claude"),
                                  "build": BUILD})
+            elif ASSISTANT and self.path == "/fem/env":
+                self.reply(200, fem_env())
+            elif ASSISTANT and self.path == "/fem/tasks":
+                self.reply(200, {"tasks": fem_tasks(), "root": str(FEM_TASKS)})
             elif self.path == "/status":
                 self.reply(200, {"abaqusAvailable": bool(find_abaqus()), "demoAvailable": True,
                                  "jobProtocol": 1, "bridge": BRIDGE_META, "measurementsAvailable": MEASUREMENTS is not None,
@@ -832,6 +1005,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(503)
         if ASSISTANT and (match := re.fullmatch(r"/assistant/(claude|codex)/selftest", self.path)):
             return self.agent_route(match.group(1), lambda: agent_selftest(match.group(1)), SELFTEST_TIMEOUT)
+        if ASSISTANT and self.path in ("/fem/plugin", "/fem/tasks/open", "/fem/tasks/stop"):
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if self.headers.get("Transfer-Encoding") or not 0 < size <= 4096:
+                    raise ValueError("Invalid request.")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid request.")
+                if self.path == "/fem/plugin":
+                    return self.reply(200, fem_set_plugin(body.get("path")))
+                if self.path == "/fem/tasks/open":
+                    return self.reply(200, fem_open(body.get("name")))
+                return self.reply(200, fem_stop(body.get("name")))
+            except FileNotFoundError:
+                return self.reply(404, {"error": "The fem plugin was not found on this computer."})
+            except PermissionError as exc:
+                return self.reply(403, {"error": str(exc)})
+            except ValueError as exc:
+                return self.reply(400, {"error": str(exc)})
+            except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+                return self.reply(502, {"error": str(exc)})
         if ASSISTANT and self.path == "/assistant/claude/turn":
             try:
                 size = int(self.headers.get("Content-Length", "0"))
