@@ -1,5 +1,6 @@
-"""Build the single-file Windows launcher and the macOS disk image on macOS."""
+"""Build the single-file Windows launcher anywhere, and the macOS disk image on macOS."""
 import base64
+import sys
 import io
 import shutil
 import subprocess
@@ -23,6 +24,9 @@ if errorlevel 1 pause
 exit /b
 """
 (assets / "Enable-Modeling.cmd").write_bytes(launcher.replace("\n", "\r\n").encode("ascii") + base64.b64encode(payload.getvalue()) + b"\r\n")
+if sys.platform != "darwin":
+    print("Built Enable-Modeling.cmd. Run this script on macOS to rebuild Enable-Modeling.dmg.")
+    sys.exit(0)
 with tempfile.TemporaryDirectory() as folder:
     app = Path(folder) / "Enable Modeling.app"
     subprocess.run(["osacompile", "-o", app, here / "launch.applescript"], check=True)

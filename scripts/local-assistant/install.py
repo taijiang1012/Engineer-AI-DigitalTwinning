@@ -1,6 +1,8 @@
 """Install for this OS user, or remove startup registration with --remove."""
+import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +42,32 @@ $s.TargetPath=$env:FEM_PYTHON; $s.Arguments='"'+$env:FEM_SCRIPT+'" --assistant';
             EnvironmentVariables={"PATH":os.environ["PATH"]}, RunAtLoad=True)))
         subprocess.run(["launchctl", "bootstrap", domain, str(plist)], check=True)
 
+def bundled_build():
+    match = re.search(r'^BUILD = "([^"]+)"', Path(__file__).with_name(script.name).read_text(encoding="utf-8"), re.M)
+    return match.group(1) if match else ""
+
+def running_build():
+    """Build of the connector on port 8789; "" for one older than the build field."""
+    req = urllib.request.Request("http://127.0.0.1:8789/assistant/info", headers={"Origin":SITE})
+    try:
+        with urllib.request.urlopen(req, timeout=1) as response:
+            return str(json.loads(response.read()).get("build", ""))
+    except (OSError, ValueError):
+        return ""
+
+def stop_running():
+    """Stop an older connector so the new one can take port 8789."""
+    if WIN:
+        ps = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*smartbridge_connector.py*--assistant*' } "
+              "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+        subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], capture_output=True)
+    else:
+        subprocess.run(["launchctl", "bootout", "gui/" + str(os.getuid()) + "/" + label], capture_output=True)
+    for _ in range(25):
+        if not ready():
+            return
+        time.sleep(.2)
+
 def ready():
     req = urllib.request.Request("http://127.0.0.1:8789/assistant/version", headers={"Origin":SITE})
     try:
@@ -58,15 +86,17 @@ if __name__ == "__main__":
     if sys.version_info < (3, 9):
         sys.exit("Install Python 3.9 or later.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if ready() and running_build() != bundled_build():
+        stop_running()
     if not ready():
         shutil.copy2(Path(__file__).with_name(script.name), script)
         registration()
     for _ in range(25):
         if ready():
-            print("Assistant ready. Open the workspace and choose Pair this browser.")
+            print("Assistant ready (build " + (running_build() or "unknown") + "). Return to the setup page; it continues automatically.")
             if "--from-site" not in sys.argv:
                 import webbrowser
-                webbrowser.open(SITE + "/#/projects")
+                webbrowser.open(SITE + "/#/setup")
             break
         time.sleep(.4)
     else:
