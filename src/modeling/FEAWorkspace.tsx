@@ -119,13 +119,13 @@ export default function FEAWorkspace({
             ["compute", "工况设置"],
             ["compare", "前后对比"],
             ["reports", "分析报告"],
-          ].map(([v, t]) => (
+          ].map(([v, label]) => (
             <button
               key={v}
               aria-pressed={mode === v}
               onClick={() => setMode(v)}
             >
-              {t}
+              {t(label)}
             </button>
           ))}
         </nav>

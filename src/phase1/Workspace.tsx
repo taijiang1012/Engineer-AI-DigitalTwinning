@@ -281,14 +281,14 @@ export default function Workspace() {
         {t("跳至桥梁浏览")}</a>
       <header className="p-header">
         <NavLink to="/" className="p-brand" aria-label={siteName}>
-          <span>
-            <BridgeIcon />
+          <span className="sb-brand-mark">
+            <Layers size={20} />
           </span>
           <span className="sb-brand-name">{siteName}</span>
         </NavLink>
         <nav className={menu ? "open" : ""} aria-label={t("工作区导航")}>
           {[
-            { to: "/projects", label: "分析项目", icon: Layers },
+            { to: "/projects", label: "工程任务", icon: Layers },
             { to: "/overview", label: "桥梁地图", icon: MapIcon },
             { to: "/review", label: "审核队列", icon: ClipboardList },
           ].map((item) => (
@@ -1143,21 +1143,6 @@ function InventorySkeleton({ compact = false }: { compact?: boolean }) {
         <LoaderCircle className="spin" size={17} />
         {t("正在加载桥梁数据…")}</span>
     </div>
-  );
-}
-function BridgeIcon() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    >
-      <path d="M3 19V6m18 13V6M3 9c5 9 13 9 18 0M2 19h20M7 14v5m5-3v3m5-5v5" />
-    </svg>
   );
 }
 function exportData(bridges: Bridge[], format: "csv" | "geojson") {

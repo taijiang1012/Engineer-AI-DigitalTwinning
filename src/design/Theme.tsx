@@ -23,6 +23,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     </Context.Provider>
   );
 }
+export function useTheme() {
+  return useContext(Context);
+}
 export function HeaderControls() {
   const { t } = useLanguage();
   const { dark, toggle } = useContext(Context);

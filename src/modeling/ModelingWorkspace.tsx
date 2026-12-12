@@ -801,8 +801,8 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
             leave();
           }}
         >
-          <span>
-            <Layers size={23} />
+          <span className="sb-brand-mark">
+            <Layers size={20} />
           </span>
           <span className="sb-brand-name">{siteName}</span>
         </Link>
@@ -1007,7 +1007,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                 <button key={issue.id} onClick={() => resolveInputIssue(issue)}>
                   <strong>{t(issue.title)}</strong>
                   <span>
-                    {issue.actionLabel} <ArrowRight size={12} />
+                    {t(issue.actionLabel)} <ArrowRight size={12} />
                   </span>
                 </button>
               ))}
@@ -1040,7 +1040,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                       <ChevronRight size={14} />
                     )}{" "}
                     {expanded ? <FolderOpen size={17} /> : <Folder size={17} />}
-                    <strong>{group}</strong>
+                    <strong>{t(group)}</strong>
                     <span>{components.length}</span>
                   </button>
                   {expanded && (
@@ -1091,7 +1091,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                     : t("数据分析与装配")}
                 </span>
                 <h2>
-                  {unresolvedActive ? t("等待定位对应部件") : selected.name}
+                  {unresolvedActive ? t("等待定位对应部件") : localize(selected.name)}
                   <span>{selected.id}</span>
                 </h2>
               </div>
@@ -1327,7 +1327,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                     <div>
                       <strong>{t(selected.name)}</strong>
                       <span>
-                        {selected.group} · {selected.id}
+                        {t(selected.group)} · {selected.id}
                       </span>
                     </div>
                     <span

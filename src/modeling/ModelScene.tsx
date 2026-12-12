@@ -1,4 +1,5 @@
 import { useLanguage } from "../design/Language";
+import { useTheme } from "../design/Theme";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Box3, Group, PerspectiveCamera, Vector3, Quaternion } from "three";
@@ -381,6 +382,9 @@ export default function ModelScene({
   autoFit?: boolean;
 }) {
   const { t } = useLanguage();
+  // Match the canvas to the page theme so the viewer is not a bright block in dark mode.
+  const { dark } = useTheme();
+  const muted = mutedCanvas || dark;
   const [reset, setReset] = useState(0),
     [zoom, setZoom] = useState(0),
     [rotation, setRotation] = useState(0);
@@ -431,11 +435,11 @@ export default function ModelScene({
             />
           }
         >
-          <color attach="background" args={[mutedCanvas ? "#344252" : "#edf2f6"]} />
+          <color attach="background" args={[muted ? "#344252" : "#edf2f6"]} />
           <ambientLight intensity={1.4} />
           <directionalLight position={[12, 22, 12]} intensity={2.2} />
           <directionalLight position={[-10, 6, -12]} intensity={0.8} />
-          <gridHelper args={[75, 50, mutedCanvas ? "#627385" : "#becbd7", mutedCanvas ? "#485969" : "#dce4eb"]} />
+          <gridHelper args={[75, 50, muted ? "#627385" : "#becbd7", muted ? "#485969" : "#dce4eb"]} />
           {showCloud && <SampleCloud length={length} />}
           <group>
             {session.components

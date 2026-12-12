@@ -86,7 +86,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <LocalAssistant/>
         <section className="fa-workflow">
           <article>
             <FileUp size={25} />
@@ -107,6 +106,7 @@ export default function Home() {
               {t("选中构件修改参数，保留修改记录。 模型变化后重新计算，再对照同一工况下的新旧结果。")}</p>
           </article>
         </section>
+        <LocalAssistant/>
         <section className="fa-map-choice">
           <div>
             <Map size={24} />

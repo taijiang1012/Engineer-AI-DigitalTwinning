@@ -11,8 +11,12 @@ const dynamicEntries = Object.entries(entries)
       indices.push(Number(part.slice(1, -1)));
       return "(.+?)";
     }).join("");
-    return { pattern: new RegExp("^" + pattern + "$"), indices, translation };
-  });
+    return { pattern: new RegExp("^" + pattern + "$"), indices, translation, length: key.length };
+  })
+  // Try the most specific template first. Otherwise a short template such as
+  // "请填写{0}" would swallow a longer sentence like "请填写{0}，允许范围 {1}–{2} {3}…"
+  // and leave the rest of it untranslated.
+  .sort((a, b) => b.length - a.length);
 
 export function translateEnglish(value: string): string {
   const key = value.trim().replace(/\s+/g, " ");

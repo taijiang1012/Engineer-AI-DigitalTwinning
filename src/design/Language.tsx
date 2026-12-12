@@ -8,12 +8,21 @@ type Language = "zh-CN" | "en";
 const storageKey = "smartbridge.language";
 export const siteName = "Engineer-AI-DigitalTwinning";
 
+function browserLanguage(): Language {
+  // First visit with no saved choice: follow the browser. Chinese browsers get
+  // Chinese; everyone else (most reviewers) gets English.
+  const preferred = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language];
+  return preferred.some((tag) => tag?.toLowerCase().startsWith("zh")) ? "zh-CN" : "en";
+}
+
 function initialLanguage(): Language {
   try {
-    return localStorage.getItem(storageKey) === "en" ? "en" : "zh-CN";
+    const saved = localStorage.getItem(storageKey);
+    if (saved === "en" || saved === "zh-CN") return saved;
   } catch {
-    return "zh-CN";
+    // Storage blocked: fall through to the browser preference.
   }
+  return browserLanguage();
 }
 
 function languageStrings(locale: Language) {
@@ -24,8 +33,11 @@ function languageStrings(locale: Language) {
     replay: (value: string) => locale === "en" ? translateEnglish(value) : replayChinese(value),
     formatMessage: (pattern: string, ...values: unknown[]) => {
       const template = locale === "en" ? translateEnglish(pattern) : pattern;
+      // Inserted values (component names, field labels, units) are often Chinese
+      // data strings too, so translate them as well in English mode.
+      const fill = (value: unknown) => locale === "en" ? translateEnglish(String(value)) : String(value);
       return template.replace(/\{(\d+)\}/g, (match, index) =>
-        Number(index) < values.length ? String(values[Number(index)]) : match);
+        Number(index) < values.length ? fill(values[Number(index)]) : match);
     },
   };
 }
@@ -62,7 +74,7 @@ export function LanguagePicker() {
   return (
     <div className="sb-language">
       <Languages size={16} aria-hidden="true" />
-      <select aria-label={t("界面语言")} value={locale}
+      <select className="sb-language-control" aria-label={t("界面语言")} value={locale}
         onChange={(event) => setLocale(event.target.value === "en" ? "en" : "zh-CN")}>
         <option lang="zh-CN" value="zh-CN">中文</option>
         <option lang="en" value="en">English</option>

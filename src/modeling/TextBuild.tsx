@@ -36,7 +36,7 @@ export default function TextBuild({
               ? t("处理已暂停")
               : t(labels[session.stage])}
       </h2>
-      <p>{source} {t(" · 完成后显示完整 3D 模型")}</p>
+      <p>{t(source)} {t(" · 完成后显示完整 3D 模型")}</p>
       <ol>
         {labels.map((label, i) => (
           <li

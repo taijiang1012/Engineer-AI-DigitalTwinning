@@ -88,9 +88,11 @@ export default function LocalAssistant() {
     other:text("当前使用其他认证方式","Another authentication method is active"),
     unknown:text("无法确认登录状态","Status unavailable"), failed:text("登录未完成，可重试","Sign-in incomplete; retry"),
   };
-  return <section className="pr-start-card local-assistant" aria-label={text("执行电脑与个人 Agent","Computer and personal agents")}>
+  return <section className="pr-start-card local-assistant" aria-label={text("可选：连接本机 Abaqus 与个人 Agent","Optional: connect your computer for Abaqus and your own agent")}>
     <div className="local-summary">
-    <h2>{text("执行电脑与个人 Agent","Computer and personal agents")}</h2>
+    <h2>{text("可选：连接本机 Abaqus 与个人 Agent","Optional: connect your computer for Abaqus and your own agent")}</h2>
+    <p className="local-explainer">{text("浏览器内的建模、核对与梁分析不需要这一步。只有要在自己电脑上运行 Abaqus 三维求解，或让自己的 Claude Code / Codex 协助建模时，才需要安装本机助手并配对。",
+      "Not needed for browser modeling, review, or the beam analysis. Install the local helper only if you want to run 3D Abaqus jobs on your own computer, or let your own Claude Code / Codex agent help with modeling.")}</p>
     <p role="status">{tools ? <span className="local-badges"><code>{tools.machine}</code><code>Python {tools.python}</code><span>Abaqus {tools.abaqus ? text("已检测到","detected") : text("未检测到","not detected")}</span></span>
       : !checked ? text("正在检测本机…","Checking this computer…")
       : busy && notice === "pairing" ? null
