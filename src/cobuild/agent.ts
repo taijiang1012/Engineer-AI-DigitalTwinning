@@ -7,7 +7,7 @@ import {
 // them one at a time with a short pause so the engineer can watch, stop, answer or redirect.
 
 export interface Transport {
-  readonly kind: "offline" | "claude";
+  readonly kind: "offline" | "claude" | "local-claude";
   next(transcript: Message[], session: Session): Promise<Message>;
 }
 
