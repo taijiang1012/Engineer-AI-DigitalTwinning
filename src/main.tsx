@@ -18,6 +18,7 @@ const ModelingWorkspace = lazy(() => import("./modeling/ModelingWorkspace"));
 const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
 const LiveWorkspace = lazy(() => import("./live/LiveWorkspace"));
 const CoBuild = lazy(() => import("./cobuild/CoBuild"));
+const Setup = lazy(() => import("./setup/Setup"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -66,6 +67,14 @@ function AppRoutes() {
               element={
                 <Suspense fallback={<StateCard title={t("正在加载 AI 协同建模…")} />}>
                   <CoBuild />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/setup"
+              element={
+                <Suspense fallback={<StateCard title={t("正在加载一键部署…")} />}>
+                  <Setup />
                 </Suspense>
               }
             />

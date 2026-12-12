@@ -1,4 +1,4 @@
-import { Layers, Map, Sparkles } from "lucide-react";
+import { Layers, Map, Rocket, Sparkles } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { siteName, useLanguage } from "./Language";
 import { HeaderControls } from "./Theme";
@@ -12,6 +12,7 @@ export default function WorkbenchHeader() {
       <nav>
         <NavLink to="/cobuild"><Sparkles size={16}/>{t("AI 协同建模")}</NavLink>
         <NavLink to="/projects">{t("工程任务")}</NavLink>
+        <NavLink to="/setup"><Rocket size={16}/>{t("一键部署")}</NavLink>
         <NavLink to="/overview"><Map size={16}/>{t("桥梁地图")}</NavLink>
       </nav>
       <div className="wb-controls"><HeaderControls/></div>

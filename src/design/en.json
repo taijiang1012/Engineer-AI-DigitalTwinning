@@ -1501,5 +1501,7 @@
   "在线": "Online",
   "AI 协同建模": "AI Co-Build",
   "正在加载 AI 协同建模…": "Loading AI Co-Build…",
-  "AI 协同建模：看着 AI 一步步读图建模": "AI Co-Build: watch the AI model from the drawings, step by step"
+  "AI 协同建模：看着 AI 一步步读图建模": "AI Co-Build: watch the AI model from the drawings, step by step",
+  "一键部署": "One-click setup",
+  "正在加载一键部署…": "Loading one-click setup…"
 }
