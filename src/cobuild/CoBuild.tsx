@@ -1,11 +1,11 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bot, Check, CircleHelp, Download, FileText, Pause, Play, RotateCcw, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { Bot, Check, CircleHelp, Download, FileText, Pause, Play, RotateCcw, Send, TriangleAlert } from "lucide-react";
 import WorkbenchHeader from "../design/WorkbenchHeader";
 import { useLanguage } from "../design/Language";
 import { useTheme } from "../design/Theme";
 import { StateCard } from "../phase1/shared";
 import { CoBuildAgent, claudeTransport, type Transport } from "./agent";
-import { reference } from "./drawing";
+import { reference, hangerX, hangerGrid, cableHeight } from "./drawing";
 import type { AnalysisRun, LoadCaseName } from "./fe";
 import type { Component } from "./model";
 import { offlineAgent } from "./offline";
@@ -100,11 +100,23 @@ function SetupCard({ T, setup, setSetup, onStart, localReady }: { T: (zh: string
   return (
     <main className="cb-setup">
       <section>
-        <p className="cb-eyebrow"><Sparkles size={16} /> {T("AI 协同建模", "AI Co-Build")}</p>
-        <h1>{T("看着 AI 一步步建模，随时叫停、纠正", "Watch the AI build the model step by step — stop and correct it at any time")}</h1>
+        <p className="cb-eyebrow">{T("AI 协同建模", "AI Co-Build")}</p>
+        <h1>{T("逐步组装人行悬索桥", "Assemble a suspension footbridge")}</h1>
         <p className="cb-lead">{T(
           "AI 读图后按阶段放置构件：主缆、吊杆、桥面、围护、支座与荷载，再运行分析。图纸缺失或矛盾时它会停下来给你选项；你也可以暂停后直接告诉它怎么改，或点选某个构件让它修改。每次修改后的分析结果都会和上一版以及设计院在 S1.04 给出的结果对比。",
           "The AI reads the drawings and places the bridge stage by stage: cable, hangers, deck, enclosure, supports and loads, then runs the analysis. When the drawings are missing a value or contradict themselves it stops and gives you options. You can pause and tell it what to change, or click a component and ask it to change that one. Every analysis is compared with the previous one and with the design office's results on sheet S1.04.")}</p>
+        <figure className="cable-section">
+          <figcaption>{T("主缆纵剖面", "Cable profile")} <code>S4.03</code></figcaption>
+          <svg viewBox="-42 -19 84 25" role="img" aria-label={T("各吊杆处主缆相对桥面高度", "Cable heights above the deck at hanger stations")}>
+            <path d="M-40 0H40" stroke="currentColor" strokeWidth=".4"/>
+            {hangerX.map((x,i) => <g key={x}>
+              <path d={`M${x} 0V${-cableHeight[i]}`} stroke="currentColor" strokeWidth=".22"/>
+              <circle cx={x} cy={-cableHeight[i]} r=".48" fill="var(--wb-accent)"/>
+              {[0,4,9].includes(i) && <text x={x} y="4" textAnchor="middle">{hangerGrid[i]}</text>}
+            </g>)}
+            <polyline points={hangerX.map((x,i)=>[x,-cableHeight[i]].join(",")).join(" ")} stroke="var(--wb-accent)" strokeWidth=".45" fill="none"/>
+          </svg>
+        </figure>
         <p className="cb-note">{T("示例工程：UIUC Hydrosystems 实验楼人行悬索桥（10 根吊杆，跨度约 95 ft）。", "Example: the pedestrian suspension bridge at the UIUC Hydrosystems Laboratory (10 hangers, about 95 ft).")}</p>
       </section>
       <section className="cb-card">

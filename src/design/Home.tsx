@@ -5,10 +5,10 @@ import { Link } from "react-router-dom";
 import {
   FileUp,
   FlaskConical,
-  Sparkles,
+  Users,
   SlidersHorizontal,
   Map,
-  CheckCircle2,
+  Box,
 } from "lucide-react";
 import WorkbenchHeader from "./WorkbenchHeader";
 import { initialSession } from "../modeling/engine";
@@ -17,7 +17,7 @@ import "./home.css";
 import "./analysis-home.css";
 const Scene = lazy(() => import("../modeling/ModelScene"));
 export default function Home() {
-  const { locale, t } = useLanguage();
+  const { locale, t, localize } = useLanguage();
   const session = useMemo(
     () => ({
       ...initialSession({ id: "preview", length: 90, model: "concrete" }),
@@ -27,6 +27,9 @@ export default function Home() {
     }),
     [],
   );
+  const [selection, select] = React.useState(session.selected);
+  const part = session.components.find(c => c.id === selection) ?? session.components[0];
+  const en = locale === "en";
   return (
     <div className="sb-home fa-home" lang={locale}>
       <a
@@ -45,19 +48,16 @@ export default function Home() {
             <p className="sb-eyebrow">
               {t("有限元分析 · 人工参与")}
             </p>
-            <h1>
-              {t("核对模型。").replace(/[。.]+$/, "")}<br />
-              {t("审阅结果。").replace(/[。.]+$/, "")}<br />
-              <span>{t("追溯每次修改。").replace(/[。.]+$/, "")}</span>
-            </h1>
-            <p className="fa-intro">
-              {t("从构件参数开始，记录资料来源与建模假设。核对后运行分析， 查看模型与结果的对应关系，再比较每次修改。")}</p>
+            <h1>{en ? <>Build a bridge model<br/>with your AI</> : <>与 AI 一起<br/>构建桥梁模型</>}</h1>
+            <p className="fa-intro">{en
+              ? "Inspect each component as the bridge takes shape. Pause to correct a detail, check its source and compare the results after each change."
+              : "跟随组装进度核对每个构件。随时暂停，点选构件修正参数、查看依据，再比较修改前后的分析结果。"}</p>
             <div className="sb-hero-actions">
               <Link to="/projects" className="sb-action primary">
                 <FileUp size={18} />
                 {t("进入工程任务")}</Link>
               <Link to="/cobuild" className="sb-action">
-                <Sparkles size={18} />
+                <Users size={18} />
                 {t("AI 协同建模")}</Link>
             </div>
             <p className="fa-scope">
@@ -66,24 +66,28 @@ export default function Home() {
           <div className="fa-preview">
             <div className="fa-preview-top">
               <span>
-                <CheckCircle2 size={17} />
-                {t("完成后的模型视图")}</span>
-              <small>{t("示意参数模型")}</small>
+                <Box size={17} />
+                {en ? "Bridge assembly" : "桥梁装配预览"}</span>
+              <small>{en ? "Example" : "示意模型"} · 90 m</small>
             </div>
             <div className="fa-scene">
               <Suspense fallback={<p>{t("正在加载模型预览…")}</p>}>
                 <Scene
-                  session={session}
+                  session={{...session, selected: part.id}}
                   length={90}
                   mutedCanvas
                   showCloud={false}
-                  onSelect={() => {}}
+                  onSelect={select}
                 />
               </Suspense>
             </div>
             <div className="fa-preview-bottom">
-              <strong>{t("从构件进入核对与分析")}</strong>
-              <span>{t("让模型、参数依据与下一步任务显示在同一工作台")}</span>
+              <label>{en ? "Component" : "构件"}
+                <select value={part.id} onChange={event => select(event.target.value)}>
+                  {session.components.map(c => <option key={c.id} value={c.id}>{localize(c.name)}{!localize(c.name).includes(c.id) && " · " + c.id}</option>)}
+                </select>
+              </label>
+              <span>{en ? "Length" : "长度"} <b>{part.parameters.length} m</b> · {en ? "Width" : "宽度"} <b>{part.parameters.width} m</b></span>
             </div>
           </div>
         </section>

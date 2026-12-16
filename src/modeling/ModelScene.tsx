@@ -425,7 +425,7 @@ export default function ModelScene({
       <ViewBoundary label={t("建模视图")}>
         <Canvas
           frameloop="demand"
-          camera={{ position: [24, 14, 28], fov: 30, near: 0.1, far: 500 }}
+          camera={{ position: [24, 14, 28], fov: mutedCanvas ? 23 : 30, near: 0.1, far: 500 }}
           dpr={[1, 1.5]}
           fallback={
             <StateCard
@@ -435,11 +435,11 @@ export default function ModelScene({
             />
           }
         >
-          <color attach="background" args={[muted ? "#344252" : "#edf2f6"]} />
+          <color attach="background" args={[mutedCanvas ? "#252b30" : muted ? "#344252" : "#edf2f6"]} />
           <ambientLight intensity={1.4} />
           <directionalLight position={[12, 22, 12]} intensity={2.2} />
           <directionalLight position={[-10, 6, -12]} intensity={0.8} />
-          <gridHelper args={[75, 50, muted ? "#627385" : "#becbd7", muted ? "#485969" : "#dce4eb"]} />
+          <gridHelper args={[75, 50, mutedCanvas ? "#565e64" : muted ? "#627385" : "#becbd7", mutedCanvas ? "#353e44" : muted ? "#485969" : "#dce4eb"]} />
           {showCloud && <SampleCloud length={length} />}
           <group>
             {session.components

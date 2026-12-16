@@ -2,7 +2,6 @@ import { useLanguage } from "./design/Language";
 import ModeComparison from "./projects/ModeComparison";
 import Projects from "./projects/Projects";
 import Home from "./design/Home";
-import PointerHighlight from "./design/PointerHighlight";
 import { LanguageProvider } from "./design/Language";
 import { ThemeProvider } from "./design/Theme";
 import React, { lazy, Suspense } from "react";
@@ -33,7 +32,6 @@ const queryClient = new QueryClient({
 function AppRoutes() {
   const { t } = useLanguage();
   return <>
-      <PointerHighlight />
       <HashRouter>
         <ViewBoundary label={t("工作区")}>
           <Routes>

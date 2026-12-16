@@ -625,39 +625,6 @@ html[data-theme="dark"] :is(.l-layer-list b, .m-key) {
 html[data-theme=dark] .p-app .p-status-item>span:nth-child(2)>span{color:#dce6f3}
 html[data-theme=dark] .p-app .p-toolbar-title>span{color:#b9c8da}
 
-.sb-pointer-highlight {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    circle 155px at var(--pointer-x, -155px) var(--pointer-y, -155px),
-    rgb(30 139 194 / 16%),
-    rgb(30 139 194 / 7%) 43%,
-    transparent 100%
-  );
-}
-
-html[data-theme="dark"] .sb-pointer-highlight {
-  background: radial-gradient(
-    circle 155px at var(--pointer-x, -155px) var(--pointer-y, -155px),
-    rgb(116 211 255 / 22%),
-    rgb(80 178 238 / 9%) 43%,
-    transparent 100%
-  );
-}
-
-.sb-pointer-highlight[data-active="true"] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .sb-pointer-highlight {
-    display: none;
-  }
-}
-
 .sb-language {
   display: inline-flex;
   position: relative;

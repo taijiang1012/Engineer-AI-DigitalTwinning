@@ -84,7 +84,7 @@ export default function Setup() {
       <main className="su-main">
         <section className="su-intro">
           <p className="su-eyebrow"><Rocket size={16} /> {T("一键部署", "One-click setup")}</p>
-          <h1>{T("连接你电脑上的 AI 和 Abaqus，测试通过就能开始建模", "Connect the AI and Abaqus on your computer, test them, then start modeling")}</h1>
+          <h1>{T("检查本机 AI 与 Abaqus", "Check your local AI and Abaqus setup")}</h1>
           <p>{T(
             "点一下，页面会依次检查本机助手、配对浏览器、让 Claude Code 或 Codex 回答一个测试问题、用 Abaqus 解一个小模型。只有需要你动手的地方才会停下来：第一次要运行安装程序、在电脑上点允许、登录 AI 账号。",
             "One click checks the local helper, pairs this browser, asks Claude Code or Codex a test question and solves a small model in Abaqus. It only stops where you need to act: running the installer the first time, clicking Allow on the computer, signing in to the AI.")}</p>
