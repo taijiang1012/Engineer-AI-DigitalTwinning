@@ -15,13 +15,13 @@ const palette = (dark: boolean) => ({
   steel: dark ? "#9fb3c8" : "#5b6b7c",
   cable: dark ? "#f2c556" : "#b7791f",
   hanger: dark ? "#e2e8f0" : "#334155",
-  concrete: dark ? "#64748b" : "#b8c2cc",
+  concrete: dark ? "#bac5ce" : "#b8c2cc",
   enclosure: dark ? "#7dd3fc" : "#0e7490",
   support: dark ? "#f87171" : "#b91c1c",
   load: dark ? "#c084fc" : "#7e22ce",
   selected: "#22d3ee",
   review: "#f97316",
-  ground: dark ? "#0f172a" : "#eef2f6",
+  ground: dark ? "#171b1e" : "#eef2f6",
 });
 
 function Controls({ fitKey }: { fitKey: number }) {
@@ -36,16 +36,16 @@ function Controls({ fitKey }: { fitKey: number }) {
   // Frame the whole bridge (about 110 ft between buttresses) for the current viewport shape.
   const aspect = size.width / Math.max(size.height, 1);
   useEffect(() => {
-    if (!(camera instanceof PerspectiveCamera)) return;
+    if (!(camera instanceof PerspectiveCamera) || !aspect) return;
     const vertical = (camera.fov * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * aspect);
-    const distance = Math.max(62 / Math.tan(horizontal / 2), 24 / Math.tan(vertical / 2)) * 1.05;
+    const distance = Math.max(62 / Math.tan(horizontal / 2), 29 / Math.tan(vertical / 2)) * 1.22;
     controls.target.set(-4, 4, 0);
     camera.position.copy(controls.target).add(new Vector3(-0.42, 0.38, 0.82).normalize().multiplyScalar(distance));
     camera.updateProjectionMatrix();
     controls.update();
     invalidate();
-  }, [fitKey, aspect > 1.4, camera, controls, invalidate]);
+  }, [fitKey, aspect, camera, controls, invalidate]);
   useFrame(() => controls.update());
   return null;
 }
@@ -173,10 +173,10 @@ export default function CoBuildScene({ model, selected, onSelect, dark, deformed
   return (
     <Canvas frameloop="demand" camera={{ fov: 40, near: 0.5, far: 2000 }} onPointerMissed={() => onSelect(undefined)} dpr={[1, 2]}>
       <color attach="background" args={[colors.ground]} />
-      <hemisphereLight args={["#ffffff", dark ? "#1e293b" : "#cbd5e1", 0.9]} />
+      <hemisphereLight args={["#ffffff", dark ? "#aab5c0" : "#cbd5e1", 1.25]} />
       <directionalLight position={[40, 80, 60]} intensity={1.4} />
       <Controls fitKey={fitKey} />
-      <gridHelper args={[200, 40, dark ? "#334155" : "#cbd5e1", dark ? "#1e293b" : "#e2e8f0"]} position={[0, -9, 0]} />
+      <gridHelper args={[200, 40, dark ? "#334155" : "#cbd5e1", dark ? "#2b3238" : "#e2e8f0"]} position={[0, -9, 0]} />
       {model.components.map((c) => {
         const review = c.confidence < 0.7 && c.status === "proposed";
         const emphasis = c.id === selected ? colors.selected : review ? colors.review : undefined;

@@ -122,7 +122,7 @@ input[type=number],.pr-modal-table,.pr-project-meta,.pr-dropzone small,.local-ba
   .fa-home .sb-home-footer { flex-wrap: wrap; gap: 8px; }
 }
 
-html body .tw-app {
+html[data-theme] body .tw-app {
   --tw-bg: var(--wb-page); --tw-surface: var(--wb-panel); --tw-line: var(--wb-line);
   --tw-muted: var(--wb-body); --tw-text: var(--wb-text); --tw-accent: var(--wb-accent);
   --tw-soft: color-mix(in srgb,var(--wb-gold) 10%,var(--wb-panel));
@@ -285,4 +285,56 @@ html body .pr-app .comparison-inputs input[type=file] { color:var(--wb-body); ba
   .p-app .map-view .map-legend { max-width:calc(100% - 24px); flex-wrap:wrap; white-space:normal; gap:4px 8px; }
   .p-app.p-compact-chrome .p-footer { flex-wrap:wrap; white-space:normal; height:auto; gap:8px; padding:12px; }
   .p-app .p-footer > * { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+}
+
+/* Engineering views have their own tool rails on both sides. */
+html[data-theme] body :is(.tw-app,.m-app.s-studio) { max-width:1680px; }
+html[data-theme] body :is(.tw-app,.m-app.s-studio,.l-app) {
+  --line:var(--wb-line); --muted:var(--wb-note); --ink:var(--wb-text); --maize:var(--wb-gold);
+  font-variant-numeric:tabular-nums;
+}
+html[data-theme] body .m-app.s-studio .m-viewport-top {
+  padding:8px 16px; flex-wrap:wrap; gap:8px; border-color:var(--wb-line);
+}
+.m-app.s-studio .m-viewport-top .model-view-switch { margin-left:auto; padding:0; }
+.m-app.s-studio .m-viewport-top .model-view-switch button { padding:6px 10px; font-size:13px; }
+html[data-theme] body .m-app.s-studio .m-viewport .fe-build {
+  padding:16px 20px; background:var(--wb-inset); color:var(--wb-text);
+}
+.m-app.s-studio .fe-build > svg { float:left; width:20px; height:24px; margin-right:8px; color:var(--wb-accent); }
+html[data-theme] body .m-app.s-studio .m-viewport .fe-build h2 { font-size:18px; margin:0; line-height:24px; }
+html[data-theme] body .m-app.s-studio .fe-build > p { margin:6px 0; color:var(--wb-note); font-size:13px; line-height:1.5; }
+.m-app.s-studio .fe-build ol { margin:12px 0; }
+html[data-theme] body .m-app.s-studio .fe-build li { padding:7px 8px; gap:8px; border-color:var(--wb-line); color:var(--wb-note); }
+html[data-theme] body .m-app.s-studio .m-viewport .fe-build li strong { font-size:14px; font-weight:500; color:inherit; }
+.m-app.s-studio .fe-build li small { display:inline; margin-left:8px; font-size:13px; }
+html[data-theme] body .m-app.s-studio .m-viewport .fe-build li.active {
+  background:color-mix(in srgb,var(--wb-gold) 9%,transparent); color:var(--wb-accent);
+}
+html[data-theme] body .m-app.s-studio .fe-build li.done { color:var(--wb-text); }
+@media(min-width:701px) {
+  .m-app.s-studio .s-workspace .m-center > .m-assistant { padding:10px 16px; min-height:140px; }
+  .m-app.s-studio .s-workspace .m-prompt-box textarea { min-height:48px; padding:8px; font-size:14px; }
+}
+html[data-theme=dark] body .m-app.s-studio :is(.m-tree-panel,.m-assistant,.m-viewport,.m-viewport-top,.m-viewport-bottom,.m-parameter-panel,.m-tree-footer,.fe-model-flow,.fe-workspace,.fe-grid > section,.m-parameter-hint,.m-panel-title,.m-parameter-scroll,.m-tree-search,.m-button.secondary,.m-parameter-actions) {
+  background:var(--wb-panel); border-color:var(--wb-line); color:var(--wb-text);
+}
+html[data-theme=dark] body .m-app.s-studio :is(.m-prompt-box,textarea,select,input:not([type=checkbox]),.m-component-id,.m-model-select,.m-chat) {
+  background:var(--wb-inset); border-color:var(--wb-line); color:var(--wb-text);
+}
+html[data-theme=dark] body .m-app.s-studio :is(.m-leaves button[aria-selected=true],.m-leaves button.selected,.m-leaves button:hover,.fe-workspace nav button[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--wb-gold) 12%,var(--wb-panel)); color:var(--wb-accent); border-color:var(--wb-accent);
+}
+html[data-theme] body :is(.m-app.s-studio,.tw-app) .m-scene-tools button {
+  background:var(--wb-panel); color:var(--wb-text); border:1px solid var(--wb-line); min-height:32px; min-width:32px;
+}
+html[data-theme] body :is(.m-app.s-studio,.tw-app) .m-scene-tools button:hover { border-color:var(--wb-accent); }
+html[data-theme=dark] body .tw-app :is(input:not([type=checkbox]),select,textarea) { background:var(--wb-inset); }
+html[data-theme=dark] body .tw-app :is(.ti-primary,.tw-primary,.fe-primary),
+html[data-theme=dark] body .m-app.s-studio :is(.m-button.primary,.fe-primary,.m-send) { background:var(--wb-gold); border-color:var(--wb-gold); color:#201909; }
+html[data-theme=dark] body .m-app.s-studio :is(.m-edit-actions,.m-footer,.m-value-head) {
+  background:var(--wb-panel); border-color:var(--wb-line); color:var(--wb-body);
+}
+html[data-theme=dark] body :is(.tw-app,.m-app.s-studio) :is(.m-button.primary,.m-send,.ti-button.ti-primary,.tw-primary,.fe-primary):disabled {
+  background:var(--wb-inset); color:var(--wb-note); border-color:var(--wb-line); opacity:.75;
 }

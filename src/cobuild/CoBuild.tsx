@@ -159,12 +159,14 @@ function Studio({ agent, T, dark, selected, setSelected, fitKey, onReset }: {
   selected?: string; setSelected: (id: string | undefined) => void; fitKey: number; onReset: () => void;
 }) {
   const s = useSyncExternalStore(agent.subscribe, agent.getState);
+  const [focusResults, setFocusResults] = useState(false);
+  const [viewReset, setViewReset] = useState(0);
   const [showDeformed, setShowDeformed] = useState(true);
   const [loadCase, setLoadCase] = useState<LoadCaseName>("TL");
   const question = pendingQuestion(s);
   const component = s.model.components.find((c) => c.id === selected);
   const lastRun = s.runs.at(-1);
-  const select = (id: string | undefined) => { setSelected(id); if (id) agent.note("select", { id }); };
+  const select = (id: string | undefined) => { setFocusResults(false); setSelected(id); if (id) agent.note("select", { id }); };
   const scale = 100;
   const deformed = showDeformed && lastRun ? lastRun.results[loadCase].cableDisplacementIn.map((d) => d * scale) : undefined;
   const exportLog = () => {
@@ -178,18 +180,32 @@ function Studio({ agent, T, dark, selected, setSelected, fitKey, onReset }: {
 
   return (
     <main className="cb-studio">
-      <aside className="cb-left">
+      <div className="cb-command">
+        <div role="status"><StatusPill s={s} T={T} /></div>
         <Controls s={s} agent={agent} T={T} onReset={onReset} onExport={exportLog} />
-        <Timeline s={s} T={T} />
+      </div>
+      <Timeline s={s} T={T} />
+      <aside className="cb-left">
         <Steps s={s} T={T} selected={selected} onSelect={select} />
       </aside>
-      <section className="cb-center">
+      <section className={lastRun && focusResults ? "cb-center results-focus" : "cb-center"}>
+        <div className="cb-view-tools">
+          <select aria-label={T("选择构件", "Select component")} value={component?.id ?? ""}
+            onChange={(e) => select(e.target.value || undefined)}>
+            <option value="">{T("全部构件", "All components")} ({s.model.components.length})</option>
+            {s.model.components.map(c => <option key={c.id} value={c.id}>{c.label} · {c.id}</option>)}
+          </select>
+          {lastRun && <button aria-pressed={focusResults} onClick={() => setFocusResults(v => !v)}>
+            {focusResults ? T("返回模型", "Show model") : T("展开对比", "Expand results")}
+          </button>}
+          {!focusResults && <button onClick={() => setViewReset(v => v + 1)}><RotateCcw size={15}/>{T("重置视角", "Reset view")}</button>}
+        </div>
         <div className="cb-viewport">
           <Suspense fallback={<StateCard title={T("正在加载三维视图…", "Loading 3D view…")} />}>
-            <Scene model={s.model} selected={selected} onSelect={select} dark={dark} deformed={deformed} fitKey={fitKey} />
+            <Scene model={s.model} selected={selected} onSelect={select} dark={dark} deformed={deformed} fitKey={fitKey + viewReset} />
           </Suspense>
           <div className="cb-overlay">
-            <StatusPill s={s} T={T} />
+
             {lastRun && <label className="cb-toggle"><input type="checkbox" checked={showDeformed} onChange={(e) => setShowDeformed(e.target.checked)} /> {T("显示变形（放大 100 倍，" + loadCase + "）", "Deformed cable (×100, " + loadCase + ")")}</label>}
           </div>
           <div className="cb-legend">
@@ -238,8 +254,8 @@ function Timeline({ s, T }: { s: Session; T: (zh: string, en: string) => string 
   return (
     <ol className="cb-timeline">
       {stageList.map((stage, i) => (
-        <li key={stage} className={i < current || s.status === "done" ? "done" : i === current ? "now" : ""}>
-          <span>{i + 1}</span>{T(...stageNames[stage])}
+        <li key={stage} aria-current={i === current && s.status !== "done" ? "step" : undefined} className={i < current || s.status === "done" ? "done" : i === current ? "now" : ""}>
+          <span>{i < current || s.status === "done" ? <Check size={14}/> : i + 1}</span>{T(...stageNames[stage])}
         </li>
       ))}
     </ol>

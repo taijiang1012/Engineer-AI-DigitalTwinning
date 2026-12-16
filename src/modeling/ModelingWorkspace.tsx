@@ -1095,6 +1095,9 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                   <span>{selected.id}</span>
                 </h2>
               </div>
+              {session.status !== "completed" && <div className="model-view-switch">
+                <button className="m-button secondary" aria-pressed={showAssembly} onClick={() => setShowAssembly(!showAssembly)}>{showAssembly ? (locale === "en" ? "Show stages" : "查看阶段清单") : (locale === "en" ? "Show assembly in 3D" : "查看组装中的 3D 模型")}</button>
+              </div>}
               <label>
                 <input
                   type="checkbox"
@@ -1118,9 +1121,6 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                   {t("结果与参数")}</button>
               </div>
             )}
-            {session.status !== "completed" && <div className="model-view-switch">
-              <button className="m-button secondary" aria-pressed={showAssembly} onClick={() => setShowAssembly(!showAssembly)}>{showAssembly ? (locale === "en" ? "Show stages" : "查看阶段清单") : (locale === "en" ? "Show assembly in 3D" : "查看组装中的 3D 模型")}</button>
-            </div>}
             <div className="m-scene-wrap">
               {session.status === "completed" || showAssembly ? (
                 <Suspense

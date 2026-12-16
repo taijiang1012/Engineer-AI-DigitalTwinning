@@ -43,3 +43,7 @@
   .wb2-main { grid-template-columns: minmax(0, 1fr); height: auto; }
   .wb2-frame { min-height: 80vh; }
 }
+.wb2-main.expanded { grid-template-columns:minmax(0,1fr); }
+.wb2-main.expanded .wb2-side { display:none; }
+.wb2-app .wb2-bar { flex-wrap:wrap; }
+.wb2-app .wb2-bar button { padding:6px 12px; border:1px solid var(--wb-line); background:var(--wb-inset); color:var(--wb-text); border-radius:6px; cursor:pointer; }

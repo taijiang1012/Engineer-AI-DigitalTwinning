@@ -158,3 +158,66 @@ html[data-theme="dark"] .cb-steps li.error { color: #fca5a5; }
   .cb-viewport { min-height: 320px; }
   .cb-steps { max-height: 320px; }
 }
+
+/* Keep session controls and the current stage visible across all panels. */
+.cb-app .cb-studio {
+  grid-template-columns: clamp(236px,19vw,320px) minmax(0,1fr) clamp(340px,27vw,436px);
+  grid-template-rows: auto auto minmax(0,1fr);
+  height: calc(100svh - 74px);
+  max-width: 1920px; margin: auto;
+  padding: 12px 20px 16px;
+}
+.cb-studio > * { min-width: 0; }
+.cb-command, .cb-view-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cb-command, .cb-timeline { grid-column:1/-1; }
+.cb-command { flex-wrap:wrap; background:var(--wb-page); overflow-wrap:anywhere; }
+.cb-studio .cb-timeline { grid-template-columns:repeat(8,minmax(0,1fr)); padding:0; gap:0; border-radius:8px; }
+.cb-timeline li { padding:10px 4px; justify-content:center; border-bottom:2px solid transparent; }
+.cb-timeline li span { flex:none; font-size:12px; }
+.cb-timeline li.now { border-color:var(--wb-gold); background:color-mix(in srgb,var(--wb-gold) 8%, transparent); }
+.cb-timeline li.done span { background:transparent; color:var(--wb-body); border-color:var(--wb-line); }
+.cb-view-tools select { flex:1; width:0; }
+.cb-view-tools button { flex:none; }
+.cb-studio .cb-legend { flex-wrap:wrap; gap:4px 12px; max-width:calc(100% - 20px); }
+.cb-studio :is(.cb-legend,.cb-caveat,.cb-sheets span) { font-size:12px; }
+.cb-studio :is(.cb-question,.cb-chat,.cb-steps,.cb-analysis,.cb-viewport) { border-radius:8px; }
+.cb-studio .cb-question { border:1px solid var(--wb-line); border-top:3px solid var(--wb-gold); box-shadow:none; }
+.cb-studio .cb-options button { background:var(--wb-inset); }
+.cb-studio .cb-options button:hover { background:color-mix(in srgb,var(--wb-gold) 10%,var(--wb-inset)); }
+.cb-studio :is(.cb-steps li,.cb-options button span,.cb-question p) { font-size:13px; line-height:1.6; }
+.cb-studio :is(.cb-options button b,.cb-steps h3,.cb-chat h3) { font-size:14px; font-weight:600; }
+.cb-studio .cb-steps h3 { padding:4px 4px 10px; border-bottom:1px solid var(--wb-line); }
+.cb-studio .cb-chat { min-height:240px; }
+.cb-studio .cb-right { grid-column:auto; }
+.cb-studio .cb-center { gap:8px; }
+.cb-studio .cb-viewport:has(+ .cb-analysis) { min-height:clamp(300px,40vh,520px); }
+@media (max-width:1100px) {
+  .cb-app .cb-studio { height:auto; grid-template-columns:minmax(0,1fr) minmax(320px,40%); grid-template-rows:auto; padding:12px; }
+  .cb-studio .cb-left { grid-row:4; max-height:340px; }
+  .cb-studio .cb-right { grid-column:2; grid-row:3/5; max-height:900px; }
+  .cb-studio .cb-center { order:0; max-height:680px; }
+  .cb-studio .cb-timeline { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .cb-app .cb-studio { display:flex; flex-direction:column; padding:8px; }
+  .cb-studio .cb-left { order:1; }
+  .cb-studio :is(.cb-center,.cb-right) { max-height:none; }
+  .cb-command { position:sticky; top:0; z-index:6; padding-block:6px; }
+  .cb-command button { padding:8px; font-size:12px; }
+  .cb-timeline li { flex-direction:column; gap:4px; padding:6px 1px; font-size:12px; text-align:center; overflow-wrap:anywhere; }
+  .cb-studio .cb-viewport { flex:auto; height:44svh; }
+}
+.cb-center.results-focus .cb-viewport { display:none; }
+.cb-center.results-focus .cb-analysis { flex:1; }
+.cb-center .cb-view-tools { position:sticky; top:0; background:var(--wb-page); z-index:2; }
+.cb-center .cb-chart { width:100%; margin-inline:auto; }
+.cb-studio .cb-chart figcaption,.cb-studio .cb-table thead th { font-size:12px; }
+.cb-studio .cb-table { font-size:13px; }
+.cb-analysis-head select { max-width:100%; }
+.cb-studio .cb-seg button.on { background:var(--wb-gold); color:#201909; }
+html[data-theme=dark] .cb-table td.up { color:#fdba74; }
+html[data-theme=dark] .cb-table td.down { color:#7dd3fc; }
+@media (max-width:760px) {
+  .cb-center .cb-view-tools { flex-wrap:wrap; position:static; }
+  .cb-center .cb-view-tools select { flex-basis:100%; }
+}

@@ -33,6 +33,7 @@ export default function Workbench() {
   const [tasks, setTasks] = useState<FemTask[]>([]);
   const [root, setRoot] = useState("");
   const [active, setActive] = useState<{ name: string; port: number }>();
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [pluginPath, setPluginPath] = useState("");
@@ -94,7 +95,7 @@ export default function Workbench() {
   return (
     <div className="wb2-app">
       <WorkbenchHeader />
-      <main className="wb2-main">
+      <main className={active && expanded ? "wb2-main expanded" : "wb2-main"}>
         <aside className="wb2-side">
           <section className="wb2-card">
             <h2><Boxes size={18} /> {T("建模工作台", "Modeling workbench")}</h2>
@@ -153,6 +154,7 @@ export default function Workbench() {
             <div className="wb2-bar">
               <b>{active.name}</b>
               <span className="wb2-note">{T("页面来自你电脑上的 fem 仪表板", "This page comes from the fem dashboard on your computer")}</span>
+              <button aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? T("显示任务栏", "Show sidebar") : T("展开视图", "Expand view")}</button>
               <a href={url} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {T("在新窗口打开", "Open in a new window")}</a>
             </div>
             <iframe key={url} src={url} title={active.name} allow="local-network-access; clipboard-write" />
