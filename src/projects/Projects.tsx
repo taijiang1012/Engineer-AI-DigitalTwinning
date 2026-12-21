@@ -1,3 +1,4 @@
+import RecentProjects from "../cobuild/RecentProjects";
 import LocalAssistant from "../projects/LocalAssistant";
 import { useLanguage } from "../design/Language";
 import AbaqusConnector from "./AbaqusConnector";
@@ -88,6 +89,7 @@ export default function Projects() {
           <h1>{t("工程任务")}</h1>
           <p className="pr-intro">{t("从核对模型开始，让分析、修改与结果审阅都留有依据。")}</p>
         </div>
+        <RecentProjects entry/>
         <div className="pr-start">
         <LocalAssistant/>
           <AbaqusConnector reviewItems={emptyReview} />

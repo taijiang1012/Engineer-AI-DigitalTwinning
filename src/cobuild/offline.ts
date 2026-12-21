@@ -21,17 +21,19 @@ const sectionTable: Record<string, { A: number; Ix: number }> = {
 };
 const sidlPerHanger = facts.hangerLoads.sidlLlK - (facts.liveLoadPsf * 8 * 10) / 1000; // 13.5 k minus 10 k of live load
 
-export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset(): void } {
+export type OfflineState = {
+  cursor: number; counter: number; emitted: [string,Call][]; topics:[string,string][];
+  decisions:Decisions; reemit:Call[];
+};
+export function offlineAgent(locale: Locale, thinkMs = 350, saved?:OfflineState): Transport & { reset(): void } {
   const T = (zh: string, en: string) => (locale === "en" ? en : zh);
   const gap = (key: keyof typeof ambiguities) => (locale === "en" ? ambiguities[key].en : ambiguities[key].zh);
-  let cursor = 0;
-  let counter = 0;
-  const emitted = new Map<string, Call>();
-  const topics = new Map<string, string>();
-  const decisions: Decisions = {};
-  let reemit: Call[] = [];
-  // Instructions that apply to a whole kind also apply to components of that kind added later.
-  const overrides: Record<string, Record<string, unknown>> = {};
+  let cursor = saved?.cursor ?? 0;
+  let counter = saved?.counter ?? 0;
+  const emitted = new Map<string, Call>(saved?.emitted);
+  const topics = new Map<string, string>(saved?.topics);
+  const decisions: Decisions = {...saved?.decisions};
+  let reemit: Call[] = saved?.reemit.slice() ?? [];
 
   const anchors = () => {
     const sym = decisions.anchorage === "symmetric";
@@ -140,15 +142,20 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
     const hangers = byKind(session.model, "hanger");
     const number = (s: string) => Number(s);
 
-    const hanger = text.match(/(吊杆|hanger)[^0-9]*?(\d+(?:\.\d+)?)/i);
-    if (hanger || (selected?.startsWith("H") && /直径|diameter|粗|thick/i.test(text))) {
-      const d = number(hanger?.[2] ?? text.match(/(\d+(?:\.\d+)?)/)?.[1] ?? "NaN");
+    const named = [...new Set(text.toUpperCase().match(/\bH\d+\b/g) ?? [])];
+    const all = /所有|全部|\ball\b/i.test(text);
+    const target = selected ?? named[0];
+    const ids = hangers.map(h => h.id);
+    const value = text.replace(/\bH\d+\b/gi,"").match(/(?:吊杆|hanger|直径|diameter|thick)[^0-9-]*?(\d+(?:\.\d+)?)/i);
+    if (value && !/毫米|厘米|\b(?:mm|cm|ft)\b/i.test(text)) {
+      const d = number(value[1]);
+      if (named.length > 1 || (target && (!ids.includes(target) || all || named.some(id => id !== target))) || (!target && !all)) {
+        return {calls:[],reply:T("请选中一根吊杆。批量修改请先取消选择，并明确写出“所有吊杆”。","Select a single hanger. To edit all, clear the selection and specify all hangers.")};
+      }
       if (d > 0.25 && d <= 6) {
-        const targets = selected && hangers.some((h) => h.id === selected) && !/所有|全部|all/i.test(text) ? [selected] : hangers.map((h) => h.id);
-        if (targets.length === hangers.length) overrides.hanger = { ...overrides.hanger, diameterIn: d };
-        for (const id of targets) calls.push({ name: "update_component", input: { id, params: { diameterIn: d }, reason: T("工程师指令：吊杆直径 ", "Engineer: hanger diameter ") + d + " in" } });
-        notes.push(targets.length === 1 ? T("吊杆 ", "Hanger ") + targets[0] + T(" 直径改为 ", " diameter set to ") + d + " in"
-          : T("吊杆直径改为 ", "Hanger diameter set to ") + d + " in" + (session.summary ? "" : T("（已放置的和之后放置的吊杆都适用）", " (for the hangers already placed and those still to come)")));
+        for (const id of target ? [target] : ids)
+          calls.push({ name: "update_component", input: { id, params: { diameterIn: d }, reason: T("吊杆直径 ", "Hanger diameter ") + d + " in" } });
+        if (calls.length) notes.push((target ?? T("已建吊杆","Existing hangers")) + " · " + d + " in");
       }
     }
     const area = text.match(/(主缆|cable)[^0-9]*?(面积|area)[^0-9]*?(\d+(?:\.\d+)?)/i);
@@ -161,7 +168,7 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
       const key = "W" + section[1] + "X" + section[2];
       const props = sectionTable[key];
       if (props) {
-        overrides.girder = { section: "W" + section[1] + "x" + section[2], Ain2: props.A, IxIn4: props.Ix };
+
         calls.push({ name: "update_component", input: { id: "GIRDER", params: { section: "W" + section[1] + "x" + section[2], Ain2: props.A, IxIn4: props.Ix }, reason: T("工程师指令：更换边梁截面", "Engineer: change girder section") } });
         notes.push(T("边梁改为 ", "Girder changed to ") + key);
       } else notes.push(T("离线代理的截面表里没有 ", "The offline section table has no ") + key);
@@ -177,9 +184,10 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
       if (m && session.model.components.some((c) => c.id === id)) {
         const type = /roller|滑动|滚/i.test(m[2]) ? "roller" : "pin";
         calls.push({ name: "update_component", input: { id, params: { type }, reason: T("工程师指令", "Engineer instruction") } });
-        notes.push((side === "west" ? T("西端", "West end") : T("东端", "East end")) + " → " + type);
+        notes.push((side === "west" ? T("西端", "West end") : T("东端", "East end")) + " · " + type);
       }
     }
+    if (selected && calls.some(c => c.input.id !== selected)) return {calls:[],reply:T("修改目标与所选构件不一致，未执行。请重新选择。","Target does not match your selection. Nothing changed.")};
     const rerun = /重新(计算|分析)|再算|re-?run|run (the )?analysis/i.test(text);
     if ((calls.length && session.runs.length) || (rerun && !calls.length)) {
       calls.push({ name: "run_analysis", input: { label: T("修改后：", "After: ") + text.slice(0, 40) } });
@@ -189,15 +197,11 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
         "离线演示代理只理解几类指令，例如“吊杆直径改成 2 英寸”“边梁换成 W27x84”“活载 100 psf”“东端改成铰支”“重新分析”。其他指令需要连接 Claude 才能处理。",
         "The offline demo agent understands only a few instructions, e.g. \"hanger diameter 2 in\", \"use W27x84 girders\", \"live load 100 psf\", \"east end pinned\", \"rerun analysis\". Connect Claude for anything else.") };
     }
-    return { calls, reply: T("好的：", "OK: ") + notes.join("；") + (session.runs.length ? T("。改完重新分析，便于对比。", ". Re-running the analysis so you can compare.") : "") };
+    return { calls, reply: notes.length ? T("待审核方案 · ", "Proposed change · ") + notes.join(" / ") : T("核对当前分析结果。","Checking current analysis.") };
   }
 
   function toBlocks(calls: Call[]): ToolUseBlock[] {
-    return calls.map((original) => {
-      const kind = String(original.input.kind ?? "");
-      const call = original.name === "add_component" && overrides[kind]
-        ? { ...original, input: { ...original.input, params: { ...(original.input.params as object), ...overrides[kind] } } }
-        : original;
+    return calls.map((call) => {
       const id = "off_" + ++counter;
       emitted.set(id, call);
       if (call.name === "ask_user") topics.set(id, String(call.input.topic));
@@ -207,9 +211,12 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
 
   return {
     kind: "offline",
-    reset() { cursor = 0; for (const k of Object.keys(overrides)) delete overrides[k]; counter = 0; emitted.clear(); topics.clear(); reemit = []; for (const k of Object.keys(decisions)) delete decisions[k]; },
+    checkpoint: () => ({cursor, counter, emitted:[...emitted], topics:[...topics], decisions:{...decisions}, reemit:[...reemit]}),
+    reset() { cursor = 0; counter = 0; emitted.clear(); topics.clear(); reemit = []; for (const k of Object.keys(decisions)) delete decisions[k]; },
     async next(transcript: Message[], session: Session): Promise<Message> {
       if (thinkMs) await new Promise((r) => setTimeout(r, thinkMs));
+      const deck = byKind(session.model,"deck")[0];
+      if (deck) decisions.slab=deck.params.concrete;
       const last = transcript.at(-1);
       const content: Block[] = [];
       const calls: Call[] = [];
@@ -224,7 +231,7 @@ export function offlineAgent(locale: Locale, thinkMs = 350): Transport & { reset
           } catch { reemit.push(emitted.get(block.tool_use_id)!); }
         } else if (block.content.startsWith("Skipped:")) {
           const call = emitted.get(block.tool_use_id);
-          if (call && !/finished/.test(block.content)) reemit.push(call);
+          if (call && !/finished|rejected|outside scope/.test(block.content) && !["remove_component","update_component"].includes(call.name)) reemit.push(call);
         }
       }
       for (const block of last?.content ?? []) {

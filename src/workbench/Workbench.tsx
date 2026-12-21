@@ -82,6 +82,7 @@ export default function Workbench() {
         <WorkbenchHeader />
         <main className="wb2-empty">
           {phase === "checking" ? <p><Loader2 className="wb2-spin" size={18} /> {T("正在连接这台电脑…", "Connecting to this computer…")}</p> : <>
+            <Link className="wb2-link" to="/cobuild">{T("打开协同建模与版本对比","Open co-build and version comparison")}</Link>
             <h1><Boxes size={22} /> {T("建模工作台", "Modeling workbench")}</h1>
             <p>{T("建模工作台在你的电脑上运行 Claude Code 和 Abaqus。请先完成一键部署（本机助手需要是最新版本）。", "The workbench runs Claude Code and Abaqus on your computer. Complete one-click setup first (the local helper must be up to date).")}</p>
             {location.origin !== siteOrigin && <p className="wb2-note">{T("当前不是正式站点，本机助手不会响应这里的请求。", "This is not the deployed site; the local helper will not answer here.")}</p>}
@@ -97,6 +98,7 @@ export default function Workbench() {
       <WorkbenchHeader />
       <main className={active && expanded ? "wb2-main expanded" : "wb2-main"}>
         <aside className="wb2-side">
+          <Link className="wb2-link" to="/cobuild">{T("打开协同建模与版本对比","Open co-build and version comparison")}</Link>
           <section className="wb2-card">
             <h2><Boxes size={18} /> {T("建模工作台", "Modeling workbench")}</h2>
             <p className="wb2-note">{T("由 fem 插件驱动：Claude Code 读图、建 Abaqus 模型、求解、和实测数据对比并校准。你在右边的页面上传资料、回答问题、和框架对话、修改模型，不用打开 Claude Code。", "Driven by the fem plugin: Claude Code reads the drawings, builds the Abaqus model, solves it, compares with measured data and calibrates. Upload, answer, chat and change the model on the page at right; Claude Code itself stays in the background.")}</p>

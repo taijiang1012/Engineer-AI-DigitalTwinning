@@ -1,3 +1,4 @@
+import type { Proposal, ModalFiles } from "./iteration";
 import { z } from "zod";
 import { reference } from "./drawing";
 import { runAll, type AnalysisRun, type LoadCaseName } from "./fe";
@@ -42,12 +43,16 @@ export type Question = {
 export type ChatEntry = { from: "agent" | "engineer"; text: string; componentId?: string; at: number };
 export type LogEvent = { t: number; type: string; data: Record<string, unknown> };
 
-export type Status = "idle" | "running" | "paused" | "awaiting_answer" | "done" | "error";
+export type Status = "reviewing" | "idle" | "running" | "paused" | "awaiting_answer" | "done" | "error";
 
 export type Session = {
   status: Status;
   stage: Stage;
   model: BridgeModel;
+  proposal?: Proposal;
+  undoDraft?: BridgeModel;
+  modal?: ModalFiles;
+  notice?: string;
   steps: Step[];
   questions: Question[];
   findings: { title: string; detail: string; sheets: string[] }[];
@@ -129,7 +134,7 @@ function issues(e: z.ZodError) {
 }
 
 export function applyTool(s: Session, block: ToolUseBlock, now = Date.now()): ToolOutcome {
-  if (!(block.name in inputs)) return err(s, block, "Unknown tool " + block.name);
+  if (!Object.hasOwn(inputs,block.name)) return err(s, block, "Unknown tool " + block.name);
   const parsed = inputs[block.name as ToolName].safeParse(block.input);
   if (!parsed.success) return err(s, block, issues(parsed.error));
   const s0 = logEvent(s, "tool", { tool: block.name, input: block.input }, now);
@@ -189,17 +194,26 @@ export function applyTool(s: Session, block: ToolUseBlock, now = Date.now()): To
     }
     case "run_analysis": {
       const input = parsed.data as z.infer<typeof inputs.run_analysis>;
+      const last = s0.runs.at(-1);
+      // The approval path already computed this revision. Return its result to
+      // the AI without creating a second version for its queued run_analysis.
+      if (last?.revision === s0.model.revision)
+        return ok(s, block, JSON.stringify(summarizeRun(last, s.runs.at(-2))));
       const missing = missingForAnalysis(s0.model);
       if (missing.length) return err(s, block, "Cannot analyse yet; missing " + missing.join(", "));
       let run: AnalysisRun;
       try {
         run = runAll(s0.model, input.label);
+        for (const r of Object.values(run.results)) {
+          if (!r.converged || ![r.maxGirderMomentKft,...r.cableTensionK,...r.hangerForceK,...r.cableDisplacementIn,...r.deckDisplacementIn].every(Number.isFinite))
+            throw Error("Analysis did not converge for " + r.loadCase);
+        }
       } catch (e) {
         return err(s, block, e instanceof Error ? e.message : "Analysis failed");
       }
       const previous = s0.runs.at(-1);
       const summary = summarizeRun(run, previous);
-      const next = logEvent({ ...s0, runs: [...s0.runs, run] }, "analysis", { label: input.label, summary }, now);
+      const next = logEvent({ ...s0, undoDraft: undefined, runs: [...s0.runs, run] }, "analysis", { label: input.label, summary }, now);
       return ok(step(next, block, { title: input.label, detail: "", sheets: ["S1.04"] }), block, JSON.stringify(summary));
     }
     case "finish": {

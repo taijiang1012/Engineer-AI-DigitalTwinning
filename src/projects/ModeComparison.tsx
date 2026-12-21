@@ -8,7 +8,7 @@ type Named<T> = { name: string; data: T };
 type Inputs = { measured?: Named<Measurements>; initial?: Named<Simulation>; revised?: Named<Simulation> };
 type Slot = keyof Inputs;
 
-function example(): Inputs {
+export function example() {
   const sensorNames = ["L1","R1","L2","R2","L3","R3","L4","R4"];
   const modes = modeLabels.map((label,i) => ({
     label, frequency_Hz: [1.1,2.5,4.1,1.7,3.4,5.2][i],
@@ -24,14 +24,14 @@ function example(): Inputs {
   return { measured:{name:"demo-reference",data:{modes}}, initial:{name:"demo-R0",data:variant(false)}, revised:{name:"demo-R1",data:variant(true)} };
 }
 
-export function ComparisonCharts({ measured, initial, revised }: Inputs) {
+export function ComparisonCharts({ measured, initial, revised, labels }: Inputs & {labels?:[string,string]}) {
   const { locale } = useLanguage();
   const tr = (zh:string,en:string) => locale==="en"?en:zh;
   const [label,setLabel] = useState<typeof modeLabels[number]>("V1");
   const base = useMemo(()=>measured && initial && compareModes(measured.data,initial.data),[measured?.data,initial?.data]);
   const updated = useMemo(()=>measured && revised && compareModes(measured.data,revised.data),[measured?.data,revised?.data]);
   if (!measured || !initial || !revised || !base || !updated) return null;
-  const names = [tr("实测","Measured"),tr("初版","Initial"),tr("校准版","Revised")];
+  const names = [tr("实测","Measured"),...(labels ?? [tr("初版","Initial"),tr("校准版","Revised")])];
   const ref = measured.data.modes.find(m=>m.label===label)!;
   const rows = [base,updated].map(report=>report.matches.find(row=>row.label===label));
   const simulations = [initial,revised];

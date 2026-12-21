@@ -215,6 +215,8 @@ export function analyze(model: BridgeModel, loadCase: LoadCaseName): AnalysisRes
 }
 
 export type AnalysisRun = {
+  model: BridgeModel;
+  restoredFrom?: number;
   id: string;
   revision: number;
   time: string;
@@ -224,6 +226,7 @@ export type AnalysisRun = {
 
 export function runAll(model: BridgeModel, label: string): AnalysisRun {
   return {
+    model,
     id: "run-" + model.revision + "-" + fingerprint(model),
     revision: model.revision,
     time: new Date().toISOString(),

@@ -1,0 +1,49 @@
+.cb-recent {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+  color: var(--wb-text);
+}
+.cb-recent header,
+.cb-recent div a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cb-recent header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.cb-recent a {
+  font-weight: 600;
+  color: var(--wb-accent);
+  font-size: 0.875rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.cb-recent div {
+  margin-top: 10px;
+  max-height: 220px;
+  overflow: auto;
+}
+.cb-recent div a {
+  border-top: 1px solid var(--wb-line);
+  padding: 10px 0;
+}
+.cb-recent div a:hover b {
+  text-decoration: underline;
+}
+.cb-recent p,
+.cb-recent span {
+  font-weight: 400;
+  color: var(--wb-note);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+.cb-recent p {
+  margin-top: 6px;
+}

@@ -64,7 +64,6 @@ export function toMessage(result: unknown, step: number): Message {
 }
 
 export function localClaudeTransport(options: { key: string; locale: "zh-CN" | "en"; pdf: { name: string; data: string }; fetcher?: typeof fetch }): Transport {
-  let step = 0;
   const system = localSystemPrompt(options.locale);
   return {
     kind: "local-claude",
@@ -84,7 +83,7 @@ export function localClaudeTransport(options: { key: string; locale: "zh-CN" | "
       });
       const data = (await response.json().catch(() => ({}))) as { result?: unknown; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Local connector HTTP " + response.status);
-      return toMessage(data.result, ++step);
+      return toMessage(data.result, transcript.length);
     },
   };
 }
