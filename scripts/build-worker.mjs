@@ -11,6 +11,7 @@ const types = {
 const assets = {};
 async function collect(dir, prefix) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === '__pycache__' || entry.name.endsWith('.pyc')) continue;
     const path = join(dir, entry.name);
     const url = prefix + '/' + entry.name;
     if (entry.isDirectory()) await collect(path, url);

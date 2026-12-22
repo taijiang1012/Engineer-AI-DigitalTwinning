@@ -89,6 +89,7 @@ export default function Projects() {
           <h1>{t("工程任务")}</h1>
           <p className="pr-intro">{t("从核对模型开始，让分析、修改与结果审阅都留有依据。")}</p>
         </div>
+        <Link className="pr-secondary" to="/calibration">{locale==="en"?"AI calibration · Abaqus →":"AI 迭代校准 · Abaqus →"}</Link>
         <RecentProjects entry/>
         <div className="pr-start">
         <LocalAssistant/>

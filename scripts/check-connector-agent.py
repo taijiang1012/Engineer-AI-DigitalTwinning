@@ -114,6 +114,12 @@ class ConnectorAgentTest(unittest.TestCase):
             self.assertTrue(result["ok"], result)
             self.assertIn("9.9.9", result["version"])
 
+    def test_calibration_requires_pairing_and_fixed_context(self):
+        for method, route in [("GET", "context"), ("POST", "advice"), ("POST", "select"), ("POST", "jobs")]:
+            self.assertEqual(self.call(method, "/calibration/"+route, auth=False)[0], 403)
+        self.assertEqual(self.call("POST", "/calibration/advice", {"agent":"codex","context":{"prompt":"no"}})[0],400)
+        self.assertEqual(self.call("GET", "/calibration/context")[0], 200)
+
     def test_self_test_requires_pairing(self):
         status, _ = self.call("POST", "/assistant/claude/selftest", auth=False)
         self.assertEqual(status, 403)

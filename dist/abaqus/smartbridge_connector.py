@@ -343,14 +343,14 @@ def invoke(launcher, work, args, timeout, stage):
         raise RuntimeError("Abaqus " + stage + " failed.\n" + "\n".join(lines[-12:]))
 
 
-def run_analysis(launcher, work, params=None, bridge=False, progress=lambda _: None, source_deck=None):
+def run_analysis(launcher, work, params=None, bridge=False, progress=lambda _: None, source_deck=None, sensors=None):
     progress("model")
     if bridge:
         text = source_deck if source_deck is not None else BRIDGE_INPUT.read_text(encoding="ascii")
         if re.search(r'(?im)^\*(?:include|restart|import)\b', text):
             raise ValueError("The bridge deck must be self-contained.")
         (work / "probe.inp").write_text(bridge_deck(text, params), encoding="ascii")
-        (work / "sensors.json").write_text(json.dumps(SENSORS, ensure_ascii=True), encoding="ascii")
+        (work / "sensors.json").write_text(json.dumps(sensors if sensors is not None else SENSORS, ensure_ascii=True), encoding="ascii")
         extract = BRIDGE_EXTRACT
     elif params is None:
         (work / "probe.inp").write_text(DECK, encoding="ascii")
@@ -363,7 +363,7 @@ def run_analysis(launcher, work, params=None, bridge=False, progress=lambda _: N
     invoke(launcher, work, ["job=probe", "input=probe.inp", "interactive"], JOB_TIMEOUT if bridge else 120, "solve")
     if bridge:
         if source_deck is not None and not analysis_completed(work):
-            raise RuntimeError("Abaqus did not report that the pilot analysis completed successfully.")
+            raise RuntimeError("Abaqus did not report successful completion of the analysis.")
         return export_bridge(launcher, work, progress)
     progress("extract")
     invoke(launcher, work, ["python", "extract.py"], 120, "extract")
@@ -419,7 +419,7 @@ def archived_job(job_id):
     except (OSError, ValueError):
         return None
     result["folder"] = str(work)
-    if (result.get("decision") or {}).get("pilot"):
+    if (result.get("decision") or {}).get("pilot") or (result.get("decision") or {}).get("calibration"):
         artifacts = work / "pilot-artifacts.json"
         try:
             recorded = json.loads(artifacts.read_text(encoding="ascii"))
@@ -468,10 +468,11 @@ def run_job(job_id, launcher, config):
         if "decision" in config:
             (work / "review.json").write_text(json.dumps(config["decision"], ensure_ascii=False, indent=2), encoding="utf-8")
         bridge = config["kind"] == "bridge"
+        extra = {"sensors": config["sensors"]} if "sensors" in config else {}
         result = run_analysis(launcher, work, config["parameters"], bridge=bridge, progress=progress,
-                              source_deck=BRIDGE_PILOT_DECK if config["decision"].get("pilot") else None)
+                              source_deck=BRIDGE_PILOT_DECK if config["decision"].get("pilot") else config.get("source_deck"), **extra)
         result["folder"] = str(work)
-        if config["decision"].get("pilot"):
+        if config["decision"].get("pilot") or config["decision"].get("calibration"):
             result["decision"] = config["decision"]
             result["artifacts"] = [key for key in pilot_artifacts(work) if key != "cae" or not result.get("caeWarning")]
             (work / "pilot-artifacts.json").write_text(json.dumps(result["artifacts"]), encoding="ascii")
@@ -485,7 +486,7 @@ def run_job(job_id, launcher, config):
         with JOBS_LOCK:
             JOBS[job_id].update(status="completed", stage="complete", result=result)
             JOBS[job_id]["events"].append("complete")
-    except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, IndexError, subprocess.TimeoutExpired) as exc:
         with JOBS_LOCK:
             JOBS[job_id].update(status="failed", error=str(exc))
     finally:
@@ -572,8 +573,8 @@ def start_agent_login(name):
 
 # Build of this connector. The setup page compares it with the build it expects and asks
 # the user to re-run the installer when the running connector is older.
-BUILD = "2026.12.3"
-FEATURES = ["selftest", "claude-turn", "fem"]
+BUILD = "2026.12.4"
+FEATURES = ["selftest", "claude-turn", "fem", "modal-loop"]
 AGENT_LOCKS = {"claude": threading.Lock(), "codex": threading.Lock()}
 MAX_TURN_BYTES = 16 * 1024 * 1024
 SELFTEST_TIMEOUT = 150
@@ -876,6 +877,184 @@ def fem_set_plugin(path):
     return {"plugin": str(folder.resolve()), "version": fem_plugin_version(folder)}
 
 
+# P1. Only a locally selected deck can be solved. Never accept a path, an
+# input deck, an agent prompt or an executable from a calibration request.
+CAL_LOCK = threading.Lock()
+CAL_SELECTED = None
+
+
+def pick_calibration():
+    if os.name == "nt":
+        # Fixed dialog, no browser input interpolated into the command.
+        script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; "
+                  "$p=New-Object System.Windows.Forms.OpenFileDialog; $p.Title='Choose reviewed INP beside sensor_mapping.json';"
+                  "$p.Filter='Abaqus input (*.inp)|*.inp'; if($p.ShowDialog() -eq 'OK'){[Console]::WriteLine($p.FileName)}")
+        args = ["powershell.exe", "-NoProfile", "-STA", "-Command", script]
+    elif sys.platform == "darwin":
+        args = ["/usr/bin/osascript", "-e", 'POSIX path of (choose file with prompt "Choose reviewed INP beside sensor_mapping.json")']
+    else:
+        args = ["zenity", "--file-selection", "--file-filter=*.inp"]
+    picked = subprocess.run(args, capture_output=True, encoding="utf-8", timeout=150)
+    if picked.returncode or not picked.stdout.strip():
+        raise ValueError("Selection cancelled.")
+    path = Path(picked.stdout.strip()).resolve(strict=True)
+    if path.suffix.lower() != ".inp":
+        raise ValueError("Select an Abaqus INP.")
+    return path
+
+
+def calibration_source():
+    if CAL_SELECTED:
+        return load_calibration(CAL_SELECTED)
+    if BRIDGE_INPUT and SENSORS:
+        return load_calibration(BRIDGE_INPUT, SENSORS, MEASUREMENTS)
+    return None
+
+
+def load_calibration(path, sensors=None, measured=None):
+    if path.stat().st_size > 80_000_000:
+        raise ValueError("INP exceeds 80 MB.")
+    if sensors is None:
+        mapping = path.with_name("sensor_mapping.json")
+        if not mapping.is_file() or mapping.is_symlink() or mapping.stat().st_size > 2_000_000:
+            raise ValueError("Place sensor_mapping.json next to the INP.")
+        sensors = sensor_map(mapping)
+        data = path.with_name("measured.json")
+        if data.is_file():
+            if data.is_symlink() or data.stat().st_size > 2_000_000:
+                raise ValueError("Invalid measured.json.")
+            measured = {"name": data.name, "content": data.read_text(encoding="utf-8-sig")}
+    text = path.read_text(encoding="ascii")
+    if re.search(r"(?im)^\s*\*(?!\*)(?:\s*(?:include|import|restart|user\b|substructure\s+library)\b|[^\n]*,\s*(?:file|input|library)\s*=)", text):
+        raise ValueError("Use a self-contained, reviewed input deck.")
+    if not re.search(r"(?im)^\*frequency\b", text):
+        raise ValueError("Missing frequency step.")
+    pairs = sensors.get("deck_pairs", [])
+    if not pairs or any(a == b for a, b in pairs) or len(set(i for pair in pairs for i in pair)) != 2 * len(pairs):
+        raise ValueError("Define left/right deck_pairs in sensor_mapping.json.")
+    materials = bridge_deck(text)
+    if not materials:
+        raise ValueError("No scalar isotropic elastic modulus found.")
+    key = hashlib.sha256(text.encode("ascii") + b"\0" + json.dumps(sensors, sort_keys=True).encode()).hexdigest()
+    meta = {"source": key, "deck": path.name, "materials": materials,
+            "mapping": str(sensors.get("assumption", ""))[:2000], "pairs": len(pairs),
+            "nodes": [{"node": p["node_label"], "dof": p["dof"], "instance": str(p.get("instance") or "")[:160]}
+                      for p in sensors["mapping"]], "edgePairs": pairs,
+            "channels": [p["name"] for p in sensors["mapping"]], "measured": measured}
+    return meta, text, sensors
+
+
+def calibration_context():
+    case = calibration_source()
+    return {"abaqus": bool(find_abaqus()), "machine": platform.node(), "case": case[0] if case else None,
+            "codex": ASSISTANT and agent_status("codex") == "ready",
+            "claude": ASSISTANT and agent_status("claude") == "ready"}
+
+
+def calibration_advice(name, data):
+    """Feed numerical residuals only to an account-backed CLI, with a fixed response schema."""
+    def numeric(x):
+        return type(x) in (float, int) and math.isfinite(x) and abs(x) <= 1e7
+    if not isinstance(data, dict) or set(data) != {"language", "synthetic", "base", "candidates", "rounds"}:
+        raise ValueError("Invalid context.")
+    options, history, base = data["candidates"], data["rounds"], data["base"]
+    if (data["language"] not in ("en", "zh-CN") or type(data["synthetic"]) is not bool or
+            not isinstance(options, list) or not 1 <= len(options) <= 3 or
+            not all(numeric(v) and .799999 <= v <= 1.200001 for v in options) or
+            not isinstance(history, list) or not 1 <= len(history) <= 8 or type(base) is not int or not 0 <= base < len(history)):
+        raise ValueError("Invalid search options.")
+    for row in history:
+        if (not isinstance(row, dict) or set(row) != {"factor", "modes"} or not numeric(row["factor"])
+                or not isinstance(row["modes"], list) or len(row["modes"]) != 6):
+            raise ValueError("Invalid calibration round.")
+        for pair in row["modes"]:
+            if not isinstance(pair, list) or len(pair) != 2 or not all(map(numeric, pair)) or not 0 <= pair[1] <= 1:
+                raise ValueError("Invalid modal evidence.")
+    system = ("You advise on a single, user-selected equivalent stiffness. No tools, files, commands or outside context. "
+              "Return only the requested JSON. Each row contains a stiffness factor relative to the original and six "
+              "[signed frequency error percent (computed minus target), MAC] pairs ordered V1 V2 V3 T1 T2 T3. "
+              "All six require abs(error)<5 and MAC>0.8. Choose the ZERO-based index of one supplied candidate factor. "
+              "Use response trends from solved rounds. Candidate 0 is the local sensitivity search suggestion. "
+              "Prefer it if defensible. Positive stiffness sensitivity is a hypothesis until tested. "
+              "If no candidate is defensible or the pairing is suspect, return -1 for human review. Never claim a predicted pass. "
+              "In the specified language give a brief engineering reason citing the evidence, and one thing to verify. "
+              "Keep reason and watch under 220 characters each. Synthetic examples must be identified as examples.")
+    schema = {"type": "object", "additionalProperties": False, "properties": {
+        "choice": {"type": "integer", "enum": [-1, *range(len(options))]},
+        "reason": {"type": "string"}, "watch": {"type": "string"}}, "required": ["choice", "reason", "watch"]}
+    if name == "claude":
+        answer = run_claude(system, schema, text=json.dumps(data))
+    elif name == "codex":
+        command = agent_command("codex")
+        if not command:
+            raise FileNotFoundError("codex")
+        with tempfile.TemporaryDirectory(prefix="bridge-advice-") as folder:
+            output = Path(folder) / "answer.json"
+            spec = Path(folder) / "schema.json"
+            spec.write_text(json.dumps(schema), encoding="ascii")
+            args = [*command, "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
+                    "--sandbox", "read-only", "--no-subagents", "--disable", "apps", "--disable", "shell_tool",
+                    "--disable", "unified_exec", "--color", "never", "--output-schema", str(spec),
+                    "-o", str(output), "-"]
+            result = subprocess.run(args, input=system + "\n" + json.dumps(data), capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace", cwd=folder, timeout=TURN_TIMEOUT)
+            if result.returncode or not output.is_file():
+                raise RuntimeError("Codex did not return advice. Check the CLI version and sign-in.")
+            answer = json.loads(output.read_text(encoding="utf-8"))
+    else:
+        raise ValueError("Unknown agent.")
+    if (not isinstance(answer, dict) or type(answer.get("choice")) is not int or not -1 <= answer["choice"] < len(options)
+            or any(not isinstance(answer.get(k), str) or not 0 < len(answer[k].strip()) <= n
+                   for k, n in (("reason", 600), ("watch", 400)))):
+        raise RuntimeError("Invalid response from the calibration advisor.")
+    return {k: answer[k] for k in ("choice", "reason", "watch")}
+
+
+def validate_calibration(body, meta):
+    if not isinstance(body, dict) or body.get("confirmed") is not True:
+        raise ValueError("Approval required.")
+    for key in ("id", "series", "scope", "measurementId", "source"):
+        n = 32 if key in ("id", "series") else 64
+        if not isinstance(body.get(key), str) or not re.fullmatch("[0-9a-f]{%d}" % n, body[key]):
+            raise ValueError("Invalid job identity.")
+    if body["source"] != meta["source"]:
+        raise ValueError("Deck or mapping changed. Start a new calibration.")
+    material, index, limit = body["material"], body["index"], body["limit"]
+    e = meta["materials"].get(material)
+    lo, hi, value = body["lower"], body["upper"], body["value"]
+    if (not e or not all(type(v) in (int, float) and math.isfinite(v) for v in (lo, hi, value))
+            or not (.8*e-1e-9 <= lo < e < hi <= 1.2*e+1e-9 and lo <= value <= hi)
+            or type(index) is not int or type(limit) is not int or not 0 <= index <= limit <= 8 or limit < 1
+            or body["advisor"] not in ("numeric", "codex", "claude")):
+        raise ValueError("Invalid material or trial bounds.")
+    if index == 0:
+        if body["approval"] != "baseline" or value != e:
+            raise ValueError("Baseline must use the unmodified input deck.")
+        return
+    if body["approval"] not in ("once", "series", "auto"):
+        raise ValueError("Proposal not approved.")
+    def prior(job_id):
+        if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
+            raise ValueError("Unknown prior result.")
+        job = archived_job(job_id)
+        if not job or job["status"] != "completed":
+            raise ValueError("Prior result not complete.")
+        past = job["result"]["decision"]["calibration"]
+        if any(past[key] != body[key] for key in ("series", "scope", "measurementId", "source", "material",
+                                                   "lower", "upper", "advisor", "limit")):
+            raise ValueError("Calibration scope changed.")
+        return past
+    previous = prior(body["previous"])
+    base = prior(body["base"])
+    if previous["index"] != index - 1 or base["index"] >= index:
+        raise ValueError("Unexpected trial number.")
+    if body["approval"] == "auto" and previous["approval"] not in ("series", "auto"):
+        raise ValueError("Automatic continuation not approved.")
+    if not 0 < abs(value / base["value"] - 1) <= .060000001:
+        raise ValueError("Step outside authorized interval.")
+
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body=None, artifact=None):
         self.send_response(code)
@@ -914,7 +1093,8 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def do_OPTIONS(self):
-        endpoint = self.path in ("/assistant/pair", "/assistant/tools", "/assistant/info", "/assistant/codex/login", "/assistant/claude/login",
+        endpoint = self.path in ("/calibration/context", "/calibration/select", "/calibration/jobs", "/calibration/advice",
+                                 "/assistant/pair", "/assistant/tools", "/assistant/info", "/assistant/codex/login", "/assistant/claude/login",
                                  "/assistant/codex/selftest", "/assistant/claude/selftest", "/assistant/claude/turn",
                                  "/fem/env", "/fem/tasks", "/fem/plugin", "/fem/tasks/open", "/fem/tasks/stop", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or re.fullmatch(r"/jobs/[a-f0-9]{32}(?:/artifacts/(?:inp|cae))?", self.path)
         self.reply(204 if self.allowed_origin() and endpoint else 403)
@@ -926,7 +1106,12 @@ class Handler(BaseHTTPRequestHandler):
         if ASSISTANT and self.path == "/assistant/info" and self.allowed_origin():
             return self.reply(200, {"version": 1, "build": BUILD, "features": FEATURES})
         if self.authorized():
-            if ASSISTANT and self.path == "/assistant/tools":
+            if self.path == "/calibration/context":
+                try:
+                    self.reply(200, calibration_context())
+                except (OSError, KeyError, ValueError, TypeError, IndexError) as exc:
+                    self.reply(400, {"error": str(exc)})
+            elif ASSISTANT and self.path == "/assistant/tools":
                 self.reply(200, {"machine": platform.node(), "python": platform.python_version(),
                                  "abaqus": bool(find_abaqus()), "codex": agent_status("codex"), "claude": agent_status("claude"),
                                  "build": BUILD})
@@ -997,6 +1182,8 @@ class Handler(BaseHTTPRequestHandler):
                 PAIR_LOCK.release()
         if not self.authorized():
             return
+        if self.path in ("/calibration/select", "/calibration/advice", "/calibration/jobs"):
+            return self.calibration_route()
         if ASSISTANT and self.path in ("/assistant/codex/login", "/assistant/claude/login"):
             try:
                 started = start_agent_login(self.path.split("/")[2])
@@ -1079,6 +1266,84 @@ class Handler(BaseHTTPRequestHandler):
             SOLVING.release()
 
 
+    def calibration_route(self):
+        global CAL_SELECTED
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Transfer-Encoding") or not 0 < size <= 65536:
+                raise ValueError("Invalid request size.")
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError("Invalid request.")
+            if self.path == "/calibration/advice":
+                name = data["agent"]
+                if name not in ("codex", "claude") or not ASSISTANT:
+                    raise ValueError("Select a paired local AI.")
+                return self.agent_route(name, lambda: calibration_advice(name, data["context"]), TURN_TIMEOUT)
+            if not CAL_LOCK.acquire(blocking=False):
+                return self.reply(409, {"error": "Another local request is in progress."})
+            try:
+                if self.path == "/calibration/select":
+                    if SOLVING.locked() or not ASSISTANT:
+                        return self.reply(409, {"error": "Connect the assistant and wait for any running solve."})
+                    path = pick_calibration()
+                    load_calibration(path)
+                    CAL_SELECTED = path
+                    return self.reply(200, calibration_context())
+                return self.submit_calibration(data)
+            finally:
+                CAL_LOCK.release()
+        except (TypeError, KeyError, ValueError, IndexError, OverflowError) as exc:
+            return self.reply(400, {"error": str(exc)})
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
+            return self.reply(502, {"error": str(exc)})
+
+    def submit_calibration(self, data):
+        if (isinstance(data.get("series"),str) and re.fullmatch(r"[a-f0-9]{32}",data["series"])
+                and type(data.get("index")) is int and 0 <= data["index"] <= 8):
+            marker = OUTPUT_DIR / ("trial-" + data["series"] + "-" + str(data["index"]) + ".json")
+            if marker.is_file():
+                # A connector restart may clear the selection. Reconnecting
+                # to an existing immutable job never requires reopening its INP.
+                if json.loads(marker.read_text(encoding="utf-8")) != data:
+                    return self.reply(409, {"error": "A different job already owns this round."})
+                return self.reply(200, {"id": data["id"]})
+        else:
+            raise ValueError("Invalid trial identity.")
+        case = calibration_source()
+        if not case:
+            return self.reply(409, {"error": "reselect"})
+        meta, deck, sensors = case
+        validate_calibration(data, meta)
+        job_id = data["id"]
+        decision = {"inputConfirmed": True, "mappingConfirmed": True, "calibration": data}
+        # Reserve each series/round once, across tabs, lost replies and restarts.
+        # A retry for the same job can only check its status, never launch twice.
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        if (OUTPUT_DIR / job_id).exists():
+            raise ValueError("Job ID already used.")
+        launcher = find_abaqus()
+        if not launcher:
+            return self.reply(503, {"error": "Abaqus is unavailable on this computer."})
+        if not SOLVING.acquire(blocking=False):
+            return self.reply(409, {"error": "Abaqus is busy. Resume after the current solve."})
+        try:
+            with marker.open("x", encoding="utf-8") as handle:
+                json.dump(data, handle, allow_nan=False)
+            config = {"kind": "bridge", "parameters": {data["material"]: data["value"]}, "decision": decision,
+                      "sensors": sensors, "source_deck": deck}
+            with JOBS_LOCK:
+                while len(JOBS) >= 12:
+                    del JOBS[next(iter(JOBS))]
+                JOBS[job_id] = {"id": job_id, "status": "running", "stage": "queued", "events": ["queued"]}
+            threading.Thread(target=run_job, args=(job_id, launcher, config), daemon=True).start()
+        except (OSError, RuntimeError, ValueError):
+            SOLVING.release()
+            with JOBS_LOCK:
+                JOBS.pop(job_id, None)
+            raise
+        return self.reply(202, {"id": job_id})
+
     def agent_route(self, name, work, timeout):
         lock = AGENT_LOCKS[name]
         if not lock.acquire(blocking=False):
@@ -1122,6 +1387,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if kind == "demo":
                 decision.update(kind=kind, parameters=config["parameters"])
+            if "calibration" in decision:
+                raise ValueError()
             if "pilot" in decision:
                 if kind != "bridge":
                     raise ValueError()

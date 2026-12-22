@@ -6,7 +6,7 @@ export const connectorUrl = "http://127.0.0.1:8789";
 /** The connector only answers pages from this origin (ORIGIN in smartbridge_connector.py). */
 export const siteOrigin = "https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site";
 /** The connector build this page needs (BUILD in smartbridge_connector.py). */
-export const expectedBuild = "2026.12.3";
+export const expectedBuild = "2026.12.4";
 const pairingKey = "engineer-ai.local-pair.v1";
 
 export type AgentName = "claude" | "codex";

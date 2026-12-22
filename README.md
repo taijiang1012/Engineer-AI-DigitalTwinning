@@ -54,6 +54,18 @@ The page checks the plugin, Claude Code, PyMuPDF, Bash and Abaqus, and says how 
 4. **Every value has a source.** Each parameter can carry a source record (drawing page, document, assumption). The workspace shows how many values are still unsupported.
 5. **Language-model output is never executed.** The AI may suggest validated parameters; it never writes or runs solver scripts. Simulated and real results are labelled separately.
 
+## Iterative modal calibration
+
+Open [Modal calibration](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/calibration) directly, or use the Calibration view in a saved Co-Build version. Calibration trials have their own R0, R1, … history. The selected INP supplies the full bridge model. A two-dimensional static snapshot only identifies the workbench version.
+
+1. On the solver computer, pair the assistant (build 2026.12.4 or later). Select a trusted, self-contained INP with a frequency step, displacement field output and simple isotropic elastic properties. Place `sensor_mapping.json` and optionally `measured.json` beside the deck. You can also use project measurements or import a measurement file on the page.
+2. Review node labels, displacement components, left/right pairs, input units and material bounds. Approve R0. The connector runs Abaqus, reads the ODB, and tries to save a CAE alongside the trial INP. A missing CAE is reported separately.
+3. Codex or Claude Code receives six pairs of signed relative frequency errors and MAC values per round, normalized stiffness candidates and run metadata. It can select a candidate or ask for review. Numerical search is an explicit alternative. The initial stiffness estimate is refined using observed frequency sensitivities.
+4. Approve one solve or a bounded series. Each copy changes one material's Young’s modulus by at most 6% per step, within the chosen limits (up to ±20% of the original). The default is five trials, with a maximum of eight. Stop on six passes, missing matches, errors, no remaining candidates, three non-improving trials, or a request for review. Passing requires three vertical and three torsional matches, each with absolute relative frequency error below 5% and MAC above 0.8. A pass is a numerical target check only.
+5. Keep the calibration view open for automatic continuation. Leaving or pausing does not cancel a running Abaqus process. Reopen to resume the same job with subsequent approvals reset to manual. If the assistant was restarted, reselect the original INP when prompted. Browser records stay local. Download each retained model on the original solver computer.
+
+The synthetic demo solves two coupled spring chains independently of Abaqus. `npm run check:abaqus` uses simulated ODB data to test the local protocol, approval gates, extraction and artifact retrieval. A live license and a separate engineering check are needed to validate an actual bridge.
+
 ## My role
 
 > **TODO (Tai):** replace this block with an accurate description before sharing. Suggested structure:

@@ -287,6 +287,7 @@ function SetupCard({
     <main className="cb-setup">
       <section>
         <RecentProjects />
+        <a className="cb-loop-link" href="#/calibration">{T("已有 INP？进入 AI 迭代校准","Already have an INP? Start AI calibration")} →</a>
         <p className="cb-eyebrow">{T("AI 协同建模", "AI Co-Build")}</p>
         <h1>{T("逐步组装人行悬索桥", "Assemble a suspension footbridge")}</h1>
         <p className="cb-lead">
@@ -722,7 +723,7 @@ function Studio({
             )}
           </>
         )}
-        {pair && view === "modal" && <ModePanel {...{ s, T, agent, current, base }} />}
+        {pair && view === "modal" && <ModePanel {...{ s, T, agent, current, base }} project={task.info} />}
         {view === "history" && count > 0 && (
           <section className="cb-analysis cb-history">
             <h3>{T("模型版本", "Model versions")}</h3>
@@ -758,6 +759,9 @@ function Studio({
                       }}
                     >
                       {T("查看分析", "View results")}
+                    </button>
+                    <button onClick={() => {setTarget(i + 1);setBaseline(0);setView("modal");}}>
+                      {T("迭代校准", "Calibration")}
                     </button>
                     {i + 1 < count ? (
                       <>

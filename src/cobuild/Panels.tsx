@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CalibrationLab } from "../calibration/CalibrationLab";
 import { Check, FileUp, Pencil, X } from "lucide-react";
 import { ComparisonCharts, example } from "../projects/ModeComparison";
 import { compareModes, modeLabels } from "../projects/modalCalibration";
@@ -273,7 +274,14 @@ function ModeExample({ T }: { T: Copy }) {
   );
 }
 
-export function ModePanel({ s, T, agent, current, base }: Props & { current: number; base: number }) {
+export function ModePanel({
+  s,
+  T,
+  agent,
+  current,
+  base,
+  project,
+}: Props & { current: number; base: number; project: { id: string; name: string } }) {
   const [error, fail] = useState("");
   const [pending, wait] = useState(false);
   const [candidate, stage] = useState<{ modal: ModalFiles; name: string; version?: number }>();
@@ -328,7 +336,31 @@ export function ModePanel({ s, T, agent, current, base }: Props & { current: num
   );
   return (
     <section className="cb-analysis cb-modal">
-      <h3>{T("模态校准", "Modal calibration")}</h3>
+      <CalibrationLab
+        key={project.id + "-" + current}
+        scope={{
+          key: project.id + "-" + current,
+          name: project.name,
+          version: current,
+          fingerprint: s.runs[current - 1].results.TL.fingerprint,
+        }}
+        measurement={measure}
+        onSaved={(cycle) => {
+          const latest = cycle.rounds.at(-1);
+          agent.note("modal_iteration", {
+            series: cycle.id,
+            version: current,
+            source: cycle.input.origin,
+            stage: cycle.phase,
+            reason: cycle.reason,
+            round: latest?.index,
+            passed: latest?.passed,
+            job: latest?.job,
+            proposal: cycle.proposals.at(-1),
+          });
+        }}
+      />
+      <h3>{T("手动关联外部振型", "Attach external modes manually")}</h3>
       <p>
         {T(
           "实测数据由项目共享，外部振型按模型版本保存。二维静力复算不会产生模态数据。",

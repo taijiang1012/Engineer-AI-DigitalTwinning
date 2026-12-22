@@ -7,11 +7,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "npm run typecheck && vite build && node scripts/build-worker.mjs",
     "models": "node scripts/generate-models.mjs",
-    "check": "npm run typecheck && tsx scripts/check-phase1.ts && tsx scripts/check-phase2.ts && tsx scripts/check-modeling.ts && tsx scripts/check-live.ts && tsx scripts/check-synthetic.ts && tsx scripts/check-location.ts && tsx scripts/check-analysis.ts && tsx scripts/check-analysis-assistant.ts && tsx scripts/check-history.ts && tsx scripts/check-fea-workflow.ts && tsx scripts/check-task-workflow.ts && tsx scripts/check-modal-calibration.ts && tsx scripts/check-cobuild.ts && tsx scripts/check-setup.ts",
+    "check": "npm run typecheck && tsx scripts/check-phase1.ts && tsx scripts/check-phase2.ts && tsx scripts/check-modeling.ts && tsx scripts/check-live.ts && tsx scripts/check-synthetic.ts && tsx scripts/check-location.ts && tsx scripts/check-analysis.ts && tsx scripts/check-analysis-assistant.ts && tsx scripts/check-history.ts && tsx scripts/check-fea-workflow.ts && tsx scripts/check-task-workflow.ts && tsx scripts/check-modal-calibration.ts && tsx scripts/check-cobuild.ts && tsx scripts/check-calibration.ts && tsx scripts/check-setup.ts",
     "generate:api": "openapi-typescript openapi/openapi.json -o src/api/generated.ts",
     "typecheck": "tsc --noEmit",
     "prepare:synthetic": "tsx scripts/prepare-synthetic.ts",
-    "check:abaqus": "python3 scripts/check-abaqus-export.py && python3 scripts/check-connector-agent.py"
+    "check:abaqus": "python3 scripts/check-abaqus-export.py && python3 scripts/check-connector-agent.py && python3 scripts/check-calibration-connector.py"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
