@@ -23,4 +23,5 @@ await collect('dist', '');
 await mkdir('dist/server', { recursive: true });
 await copyFile('worker/index.js', 'dist/server/index.js');
 await copyFile('worker/agentTools.js', 'dist/server/agentTools.js');
+await copyFile('worker/advisorRelay.js', 'dist/server/advisorRelay.js');
 await writeFile('dist/server/assets.js', 'export default ' + JSON.stringify(assets) + ';\n');

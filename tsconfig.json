@@ -46,6 +46,7 @@
     "src/cobuild/**/*.tsx",
     "scripts/check-cobuild.ts",
     "scripts/check-calibration.ts",
+    "scripts/check-advisor.ts",
     "scripts/calibration-http.ts",
     "src/setup/**/*.ts",
     "src/setup/**/*.tsx",

@@ -1,5 +1,6 @@
 import assets from './assets.js';
 import { agentTools, agentSystemPrompt } from './agentTools.js';
+import { advisorRelay } from './advisorRelay.js';
 
 const maxFile = 10 * 1024 * 1024;
 const maxRequest = Math.ceil(maxFile * 4 / 3) + 150000;
@@ -17,7 +18,7 @@ function privateTrial(env, provider) {
   return env.SMARTBRIDGE_TRIAL_CODE && (provider === 'openai' ? env.OPENAI_API_KEY : env.ANTHROPIC_API_KEY);
 }
 
-async function boundedJson(request) {
+async function boundedJson(request, limit = maxRequest) {
   const reader = request.body?.getReader();
   if (!reader) throw new TypeError();
   const decoder = new TextDecoder();
@@ -27,7 +28,7 @@ async function boundedJson(request) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxRequest) {
+    if (size > limit) {
       await reader.cancel();
       throw new RangeError();
     }
@@ -197,6 +198,9 @@ async function agentTurn(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/calibration/relay') {
+      return advisorRelay(request, env.DB, boundedJson);
+    }
     if (url.pathname === '/api/ai/options' && request.method === 'GET') {
       return json({ trial: { openai: Boolean(privateTrial(env, 'openai')), anthropic: Boolean(privateTrial(env, 'anthropic')) } });
     }

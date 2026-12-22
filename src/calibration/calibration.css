@@ -300,3 +300,32 @@
     font-size: 12px;
   }
 }
+.it-page main.it-advisor {
+  max-width: 770px;
+}
+.it-pair > :is(input,code) {
+  min-width: 0;
+  flex: 1 1 255px;
+  overflow-wrap: anywhere;
+}
+.it-pair > code {
+  user-select: all;
+  color: var(--wb-text);
+  background: var(--wb-inset);
+  padding: 10px;
+  border-radius: 6px;
+}
+.it-remote {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 9px;
+  background: var(--wb-inset);
+  border: 1px solid var(--wb-line);
+}
+.it-remote > summary {
+  font-weight: 600;
+}
+.it-remote[open] > summary {
+  margin-bottom: 9px;
+}

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { connectorUrl, storedKey } from "../setup/connector";
 import { jobSchema, readSimulation } from "../projects/abaqusJob";
 import { adviceContext, exampleSolution, numericAdvice, proposed, solved, type Cycle } from "./engine";
+import type { RemoteAdvisor } from "./relay";
 
 const contextSchema = z.object({
   abaqus: z.boolean(),
@@ -137,9 +138,16 @@ export async function advance(
   progress: (stage: string) => void,
   send = request,
   sleep = delay,
+  remote?: RemoteAdvisor,
 ) {
   signal.throwIfAborted();
   if (s.phase === "advise") {
+    if (s.input.remoteAdvisor) {
+      if (!remote || remote.agent !== s.input.advisor) throw new Interrupted("relay");
+      const answer = await remote.ask(adviceContext(s), signal);
+      signal.throwIfAborted();
+      return proposed(s, answer);
+    }
     const answer =
       s.input.advisor === "numeric"
         ? numericAdvice(s)

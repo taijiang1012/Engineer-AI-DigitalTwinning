@@ -22,6 +22,8 @@ import {
 } from "./engine";
 import { commit, historyFor, type Saved } from "./store";
 import { advance, download, getContext, Interrupted, saveFile, type Context } from "./runner";
+import { browserConnector } from "../setup/connector";
+import { joinAdvisor, type RemoteAdvisor } from "./relay";
 import "./calibration.css";
 
 type Copy = (zh: string, en: string) => string;
@@ -33,10 +35,18 @@ const agentName = (a: Advisor, t: Copy) =>
 function describe(code: string, t: Copy) {
   const messages: Record<string, string> = {
     pair: t(
-      "请先在执行电脑上打开一键部署并授权此浏览器。",
-      "Pair this browser from One-click setup on the execution computer.",
+      "启动本机助手后，授权这个浏览器连接求解电脑。",
+      "Start the local assistant and pair this browser on the solver computer.",
     ),
     offline: t("连接中断。检查本机助手后再继续。", "Connection interrupted. Check the local assistant and resume."),
+    relay: t(
+      "跨电脑连接中断或次数已用完。请重新配对后继续。",
+      "The AI connection ended or reached its limit. Pair again to continue.",
+    ),
+    "advisor-failed": t(
+      "另一台电脑的 AI 未能返回建议。请检查登录和用量后继续。",
+      "The other computer returned no advice. Check sign-in and usage before resuming.",
+    ),
     update: t("本机助手需要更新到 2026.12.4 或更高版本。", "Update the local assistant to 2026.12.4 or later."),
     reselect: t(
       "助手已重启。重新选择相同的 INP 与测点映射，再恢复本轮。",
@@ -68,7 +78,12 @@ export default function CalibrationPage() {
       <WorkbenchHeader />
       <main className="wb-container">
         <Link to="/projects">← {en ? "Engineering tasks" : "工程任务"}</Link>
-        <h1>{en ? "Modal calibration" : "模态校准"}</h1>
+        <div className="it-bar">
+          <h1>{en ? "Modal calibration" : "模态校准"}</h1>
+          <Link className="cb-loop-link" to="/advisor" target="_blank" rel="noopener noreferrer">
+            {en ? "Provide AI advice from this computer" : "用这台电脑提供 AI 建议"} ↗
+          </Link>
+        </div>
         <CalibrationLab scope={{ key: "standalone", name: en ? "Bridge calibration" : "整桥校准" }} />
       </main>
     </div>
@@ -92,11 +107,21 @@ export function CalibrationLab({
   const [writing, writingSet] = useState(false);
   const [error, fail] = useState("");
   const [stage, setStage] = useState("");
+  const [remote, setRemote] = useState<RemoteAdvisor>();
   const running = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const entry = list.find((v) => v.cycle.id === current);
   const s = entry?.cycle;
   const live = s?.phase === "solve" || s?.phase === "advise";
+  useEffect(
+    () => () => {
+      remote?.close();
+    },
+    [remote],
+  );
+  useEffect(() => {
+    if (s && (!s.input.remoteAdvisor || ["stopped", "passed", "failed"].includes(s.phase))) setRemote(undefined);
+  }, [s]);
   const mismatch = !!(
     s &&
     s.input.origin === "abaqus" &&
@@ -146,10 +171,11 @@ export function CalibrationLab({
     const timer = setTimeout(
       async () => {
         try {
-          const next = await advance(s, controller.signal, setStage);
+          const next = await advance(s, controller.signal, setStage, undefined, undefined, remote);
           if (!controller.signal.aborted) void change(next);
         } catch (e) {
           if (controller.signal.aborted) return;
+          if (failText(e) === "relay") setRemote(undefined);
           const retry = e instanceof Interrupted || s.phase === "advise";
           void change({
             ...(retry ? pause(s) : { ...s, phase: "failed" as const, automatic: false }),
@@ -163,7 +189,7 @@ export function CalibrationLab({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [s, error, mismatch]);
+  }, [s, error, mismatch, remote]);
   const disabled = writing || !!error;
   return (
     <section className="it" aria-label={t("迭代校准", "Iterative calibration")}>
@@ -211,9 +237,9 @@ export function CalibrationLab({
       )}
       {ready &&
         (s ? (
-          <Review key={s.id} {...{ s, t, stage, change }} locked={disabled || mismatch} />
+          <Review key={s.id} {...{ s, t, stage, change, remote, setRemote }} locked={disabled || mismatch} />
         ) : (
-          <Setup {...{ t, scope, measurement }} locked={disabled} begin={change} />
+          <Setup {...{ t, scope, measurement, remote, setRemote }} locked={disabled} begin={change} />
         ))}
     </section>
   );
@@ -243,13 +269,15 @@ function Review({
   stage,
   locked,
   change,
+  remote,
+  setRemote,
 }: {
   s: Cycle;
   t: Copy;
   stage: string;
   locked: boolean;
   change: (next: Cycle) => void;
-}) {
+} & ConnectionProps) {
   const [selection, set] = useState<number>();
   const [fileError, fail] = useState("");
   const [reselecting, pick] = useState(false);
@@ -290,8 +318,9 @@ function Review({
         <div className="it-bar">
           <b>{demo ? t("合成演示 · 未调用 Abaqus", "Synthetic demo · no Abaqus") : "Abaqus · " + s.input.deck}</b>
           <span>
-            {agentName(s.input.advisor, t)} · {s.input.material} {demo ? "" : "E"} · {number(s.input.lower)} –{" "}
-            {number(s.input.upper)}
+            {agentName(s.input.advisor, t)}
+            {s.input.remoteAdvisor ? t("（另一台电脑）", " (remote)") : ""} · {s.input.material} {demo ? "" : "E"} ·{" "}
+            {number(s.input.lower)} – {number(s.input.upper)}
           </span>
         </div>
         <div className="it-bar">
@@ -322,6 +351,9 @@ function Review({
           ))}
         </div>
         {s.reason && <p className="it-note">{stopMessage(s.reason, t)}</p>}
+        {s.input.remoteAdvisor && (s.phase === "paused" || s.phase === "review") && (
+          <Connection {...{ remote, setRemote, t }} required={s.input.advisor} />
+        )}
         {s.failure && (
           <p role="alert">
             <CircleAlert size={15} /> {describe(s.failure, t)}
@@ -350,7 +382,11 @@ function Review({
           <div className="it-actions">
             <button
               className="it-primary"
-              disabled={locked || reselecting}
+              disabled={
+                locked ||
+                reselecting ||
+                !!(s.input.remoteAdvisor && s.pausedFrom === "advise" && remote?.agent !== s.input.advisor)
+              }
               onClick={async () => {
                 if (s.failure === "reselect") {
                   pick(true);
@@ -614,19 +650,111 @@ function Results({ row, t }: { row: Round; t: Copy }) {
   );
 }
 
+type ConnectionProps = { remote?: RemoteAdvisor; setRemote: (p?: RemoteAdvisor) => void };
+function Connection({ t, remote, setRemote, required }: ConnectionProps & { t: Copy; required?: Advisor }) {
+  const [code, enter] = useState("");
+  const [busy, check] = useState(false);
+  const [error, fail] = useState("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  async function connect() {
+    if (!code.trim() || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    check(true);
+    fail("");
+    try {
+      const peer = await joinAdvisor(code, controller.signal);
+      if (controller.signal.aborted || (required && required !== peer.agent)) {
+        peer.close();
+        fail("mismatch");
+      } else setRemote(peer);
+    } catch {
+      fail("connect");
+    } finally {
+      active.current = null;
+      enter("");
+      check(false);
+    }
+  }
+  return remote ? (
+    <div className="it-bar it-remote">
+      <strong>
+        {agentName(remote.agent, t)} · {t("另一台电脑已配对", "Remote AI paired")}
+      </strong>
+      <span>
+        {t("到期", "Expires")} {new Date(remote.expires).toLocaleTimeString()}
+      </span>
+      <button onClick={() => setRemote(undefined)}>{t("断开配对", "Disconnect")}</button>
+    </div>
+  ) : (
+    <details className="it-remote" open={required ? true : undefined}>
+      <summary>{t("连接另一台电脑的 AI", "Connect AI on another computer")}</summary>
+      <div className="it-stack">
+        <p>
+          {t("在已登录 AI 的电脑上打开", "On the computer signed into your AI, open ")}
+          <Link to="/advisor" target="_blank" rel="noopener noreferrer">
+            {t("提供 AI 建议", "Provide AI advice")}
+          </Link>
+          {t(
+            "（#/advisor），生成一次性配对码。将它粘贴到这里，求解电脑无需安装 Codex 或 Claude Code。",
+            " (#/advisor). Create a one-time code and paste it here. The solver needs no Codex or Claude Code installation.",
+          )}
+        </p>
+        <div className="it-actions it-pair">
+          <input
+            aria-label={t("一次性配对码", "One-time code")}
+            autoComplete="off"
+            type="password"
+            maxLength={64}
+            placeholder={t("粘贴一次性配对码", "Paste one-time code")}
+            value={code}
+            disabled={busy}
+            onChange={(e) => enter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void connect();
+            }}
+          />
+          <button disabled={busy || !code.trim()} onClick={() => void connect()}>
+            {busy ? t("正在连接…", "Connecting…") : t("连接 AI", "Connect AI")}
+          </button>
+          {busy && <button onClick={() => active.current?.abort()}>{t("取消", "Cancel")}</button>}
+        </div>
+        {error && (
+          <p role="alert">
+            {error === "mismatch" && required
+              ? t("请使用同一个 AI 重新配对", "Pair with the original AI") + " · " + agentName(required, t)
+              : t(
+                  "未连接。请保持另一台电脑的页面打开，并检查配对码是否有效。",
+                  "Unable to connect. Keep the other page open and use an unused code.",
+                )}
+          </p>
+        )}
+        <small>
+          {t(
+            "只和自己的电脑配对。校准时，加密传递参数比例、六阶误差、MAC 和建议。模型与原始测量留在求解电脑。",
+            "Pair only with your own computer. The encrypted exchange carries ratios, six modal errors, MAC and advice. The model and raw measurements stay here.",
+          )}
+        </small>
+      </div>
+    </details>
+  );
+}
 function Setup({
   t,
   scope,
   measurement,
   locked,
   begin,
+  remote,
+  setRemote,
 }: {
   t: Copy;
   scope: Scope;
   measurement?: Measure;
   locked: boolean;
   begin: (c: Cycle) => void;
-}) {
+} & ConnectionProps) {
   const { locale } = useLanguage();
   const [ctx, setCtx] = useState<Context>();
   const [checking, setChecking] = useState(true);
@@ -634,6 +762,7 @@ function Setup({
   const [material, choose] = useState("");
   const [advisor, advise] = useState<Advisor>("codex");
   const [demoAdvisor, setDemoAdvisor] = useState<Advisor>("numeric");
+  const selectedPeer = useRef(remote);
   const [percent, limitPct] = useState("10");
   const [max, maxSet] = useState("5");
   const [ack, confirm] = useState(false);
@@ -642,12 +771,13 @@ function Setup({
   const [bad, badFile] = useState(false);
   const requestId = useRef(0);
   const m = uploaded ?? local ?? measurement;
-  async function read(select = false) {
+  async function read(select = false, pair = false) {
     const id = ++requestId.current;
     setChecking(true);
     show("");
     confirm(false);
     try {
+      if (pair) await browserConnector.pair();
       const context = await getContext(select);
       if (id !== requestId.current) return;
       setCtx(context);
@@ -655,7 +785,8 @@ function Setup({
       setUpload(undefined);
       badFile(false);
       const c = context.case;
-      const preferred = context.codex ? "codex" : context.claude ? "claude" : "numeric";
+      const preferred =
+        selectedPeer.current?.agent ?? (context.codex ? "codex" : context.claude ? "claude" : "numeric");
       advise(preferred);
       setDemoAdvisor(preferred);
       choose(Object.keys(c?.materials ?? {}).find((n) => /conc|slab|deck/i.test(n)) ?? "");
@@ -694,12 +825,12 @@ function Setup({
     <label>
       {t("方案来源", "Advisor")}
       <select value={v} onChange={(e) => fn(e.target.value as Advisor)}>
-        <option value="codex" disabled={!ctx?.codex}>
-          Codex
-        </option>
-        <option value="claude" disabled={!ctx?.claude}>
-          Claude Code
-        </option>
+        {(["codex", "claude"] as const).map((agent) => (
+          <option key={agent} value={agent} disabled={!ctx?.[agent] && remote?.agent !== agent}>
+            {agentName(agent, t)}
+            {remote?.agent === agent ? t(" · 另一台电脑", " · remote") : ""}
+          </option>
+        ))}
         <option value="numeric">{t("数值搜索（不调用 AI）", "Numerical search (no AI)")}</option>
       </select>
     </label>
@@ -726,6 +857,8 @@ function Setup({
             locale,
           };
       if (!demo && (!ack || !ctx?.abaqus || !m || !c || bad)) return;
+      if (remote?.agent === input.advisor) input.remoteAdvisor = true;
+      else if (input.advisor !== "numeric" && !ctx?.[input.advisor]) throw Error("relay");
       begin(startCycle(input, scope));
     } catch (e) {
       show(failText(e));
@@ -753,6 +886,11 @@ function Setup({
         </div>
         {message && <p role="alert">{describe(message, t)}</p>}
         <div className="it-actions">
+          {!ctx && (
+            <button disabled={checking} onClick={() => void read(false, true)}>
+              {t("授权本机助手", "Pair local assistant")}
+            </button>
+          )}
           {ctx && (
             <button onClick={() => void read(true)} disabled={checking}>
               <FolderOpen size={16} />
@@ -764,21 +902,45 @@ function Setup({
             {t("重新检测", "Recheck")}
           </button>
           <Link to="/setup">{t("一键部署", "One-click setup")} ↗</Link>
+          {!ctx && (
+            <a href="/abaqus/Start-Solver.zip" download>
+              {t("Windows 免安装求解包", "Portable Windows solver")} ↓
+            </a>
+          )}
         </div>
+        {!ctx && (
+          <small>
+            {t(
+              "实验室电脑已有 Python 3.9+ 和 Abaqus 时，解压免安装包，双击 Start-Solver.cmd，再授权本机助手。",
+              "For a lab PC with Python 3.9+ and Abaqus, extract the portable ZIP, double-click Start-Solver.cmd, then pair the local assistant.",
+            )}
+          </small>
+        )}
         <p className="it-muted">
           {t(
             "在求解电脑上选择已核对的 .inp。同目录放 sensor_mapping.json 和 measured.json。也可在选好模型后导入实测。",
             "Choose a reviewed .inp on the solver computer beside sensor_mapping.json and measured.json. You can also add measurements after selecting a model.",
           )}
         </p>
-        {ctx && !ctx.codex && !ctx.claude && (
+        {ctx && !ctx.codex && !ctx.claude && !remote && (
           <p>
             {t(
-              "还没有可用的个人 AI。请在一键部署中登录 Codex 或 Claude Code，或选择数值搜索。",
-              "Sign in to Codex or Claude Code through One-click setup, or select numerical search.",
+              "本机可以只运行 Abaqus。连接另一台电脑的 AI，或使用数值搜索。",
+              "This machine can run Abaqus alone. Connect your AI on another computer or use numerical search.",
             )}
           </p>
         )}
+        <Connection
+          {...{ remote, t }}
+          setRemote={(peer) => {
+            selectedPeer.current = peer;
+            setRemote(peer);
+            const next = peer?.agent ?? (ctx?.codex ? "codex" : ctx?.claude ? "claude" : "numeric");
+            advise(next);
+            setDemoAdvisor(next);
+            confirm(false);
+          }}
+        />
         {c && (
           <>
             <strong>

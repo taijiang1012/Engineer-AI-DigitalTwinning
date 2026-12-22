@@ -15,6 +15,8 @@ from types import SimpleNamespace as Obj
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "public" / "abaqus"))
 import smartbridge_connector as c
+sys.path.insert(0, str(ROOT / "scripts" / "local-assistant"))
+from solver import SolverHandler
 
 
 def mock_abaqus(launcher, work, args, timeout, stage):
@@ -52,6 +54,12 @@ class LocalRequest(c.Handler):
         pass
 
 
+class SolverRequest(SolverHandler, LocalRequest):
+    def do_GET(self):
+        with patch.object(c, "agent_status", return_value="missing"):
+            super().do_GET()
+
+
 with tempfile.TemporaryDirectory(prefix="bridge-fixture-") as tmp:
     root = Path(tmp)
     inp = root / "synthetic.inp"
@@ -63,13 +71,20 @@ with tempfile.TemporaryDirectory(prefix="bridge-fixture-") as tmp:
     c.agent_status = lambda name: "ready"
     c.invoke = mock_abaqus
     c.run_claude = lambda *a, **kw: {"choice":0,"reason":"Test signed residuals","watch":"Test MAC"}
-    with ThreadingHTTPServer(("127.0.0.1",0),LocalRequest) as server:
+    split = os.environ.get("P1_SPLIT") == "1"
+    with ThreadingHTTPServer(("127.0.0.1",0),LocalRequest) as server, ThreadingHTTPServer(
+            ("127.0.0.1",0), SolverRequest) as solver:
         threading.Thread(target=server.serve_forever,daemon=True).start()
+        if split:
+            threading.Thread(target=solver.serve_forever,daemon=True).start()
         try:
             subprocess.run(["node","--import","tsx","scripts/calibration-http.ts"],cwd=ROOT,
-                env=dict(os.environ,P1_LOCAL_PORT=str(server.server_port),P1_TEST_KEY=c.TOKEN),check=True,timeout=450)
+                env=dict(os.environ,P1_LOCAL_PORT=str(solver.server_port if split else server.server_port),
+                         P1_AGENT_PORT=str(server.server_port),P1_TEST_KEY=c.TOKEN),check=True,timeout=450)
             assert len(list(c.OUTPUT_DIR.glob("*/probe.inp"))) == len(c.JOBS)
             assert inp.read_text().count("1000, 0.3")==1
         finally:
             server.shutdown()
+            if split:
+                solver.shutdown()
 

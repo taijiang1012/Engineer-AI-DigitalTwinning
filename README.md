@@ -66,6 +66,16 @@ Open [Modal calibration](https://smartbridge-michigan-lab.thankfulolive16.chatgp
 
 The synthetic demo solves two coupled spring chains independently of Abaqus. `npm run check:abaqus` uses simulated ODB data to test the local protocol, approval gates, extraction and artifact retrieval. A live license and a separate engineering check are needed to validate an actual bridge.
 
+### AI and Abaqus on different computers
+
+1. On the computer signed into Codex or Claude Code, open [Provide AI advice](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/advisor). Pair the local assistant if needed. Choose the AI and allow a single pairing. Keep this page open and the computer awake.
+2. On the solver PC, use the existing assistant or extract the [portable Windows solver](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/abaqus/Start-Solver.zip) and run `Start-Solver.cmd`. The portable launcher requires Python 3.9+ and a working Abaqus installation. It registers no login service. Close it after all jobs have finished. The solver saves its pairing digest in the local user profile and jobs in the extracted folder under `results`.
+3. In Modal calibration, pair the local assistant, choose **Connect AI on another computer**, and paste the one-time code within ten minutes. Verify the remote advisor selection. Approval and artifacts stay on the solver PC. A synthetic trial is available without Abaqus. Reconnect with a fresh code after reloading, an interruption, eight requests or one hour.
+
+The two browsers encrypt normalized numerical evidence and advice with a fresh AES-GCM key. The advisor sees six error/MAC pairs per round, normalized factors, language, baseline index and a synthetic flag. It cannot submit jobs. The relay stores at most one encrypted message per session. Acknowledgment clears the message, closing removes the session, and expired records are inaccessible and purged on subsequent session creation. Pair only your own devices. Only start a session if the project permits sharing these numerical summaries with your AI provider.
+
+The deployed Worker requires a D1 binding named `DB` with `drizzle/0000_advisor_sessions.sql` applied. The relay is optional for single-computer use. Run `npm run check:relay` on Node 22.13+ and Python 3.9+ for isolated SQL, encryption and two-endpoint solver tests. The solver simulator never consumes a real Abaqus license.
+
 ## My role
 
 > **TODO (Tai):** replace this block with an accurate description before sharing. Suggested structure:

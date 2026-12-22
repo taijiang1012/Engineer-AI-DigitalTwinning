@@ -18,6 +18,7 @@ const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
 const LiveWorkspace = lazy(() => import("./live/LiveWorkspace"));
 const CoBuild = lazy(() => import("./cobuild/CoBuild"));
 const CalibrationPage = lazy(() => import("./calibration/CalibrationLab"));
+const AdvisorPage = lazy(() => import("./calibration/AdvisorPage"));
 const Setup = lazy(() => import("./setup/Setup"));
 const Workbench = lazy(() => import("./workbench/Workbench"));
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ function AppRoutes() {
             <Route path="/" element={<Home />} />
             <Route path="/comparison" element={<ModeComparison/>}/>
             <Route path="/calibration" element={<Suspense fallback={<StateCard title={t("正在加载建模工作台…")}/>}><CalibrationPage/></Suspense>}/>
+            <Route path="/advisor" element={<Suspense fallback={<StateCard title={t("正在加载建模工作台…")}/>}><AdvisorPage/></Suspense>}/>
             <Route path="/projects" element={<Projects/>}/>
             {["/overview", "/models", "/review", "/activity"].map((path) => (
               <Route key={path} path={path} element={<Workspace />} />

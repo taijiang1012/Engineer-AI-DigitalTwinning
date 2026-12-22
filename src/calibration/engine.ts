@@ -27,6 +27,7 @@ export type Input = {
   upper: number;
   limit: number;
   advisor: Advisor;
+  remoteAdvisor?: boolean;
   locale: Language;
 };
 export type Phase = "solve" | "advise" | "review" | "passed" | "stopped" | "paused" | "failed";
@@ -94,6 +95,7 @@ export const bestRound = (s: Cycle) =>
     undefined,
   );
 export function startCycle(input: Input, scope: Scope): Cycle {
+  if (input.remoteAdvisor && input.advisor === "numeric") throw Error("relay");
   const { lower, upper, original, limit, channels } = input;
   const measured = measurementSchema.parse(input.measured);
   if (
