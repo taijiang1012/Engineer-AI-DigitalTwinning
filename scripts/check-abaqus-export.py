@@ -61,6 +61,40 @@ def odb():
 
 
 class ExtractionChecks(unittest.TestCase):
+    def test_hangers_cables_and_parameter_prefix_collisions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "job.json"
+            model = job()
+            rod = model["components"][0]
+            rod.update(id="H-N1", kind="hanger")
+            rod["parameters"]["width"] = 0.0381
+            cable = dict(rod, id="C-N", kind="cable", path=[[-0.5, 0.5], [0, -0.5], [0.5, 0.5]])
+            model["components"].append(cable)
+            path.write_text(json.dumps(model))
+            values = runner.read_job(path)[2]
+            self.assertEqual(values["h_n1_width"], 0.0381)
+            self.assertEqual(values["c_n_point1_x"], -5)
+            self.assertEqual(values["c_n_point2_y"], -0.5)
+            cable["path"][0][0] = 0.6
+            path.write_text(json.dumps(model))
+            with self.assertRaises(ValueError):
+                runner.read_job(path)
+            cable["path"][0][0] = -0.5
+            model["components"].append(dict(rod, id="h_n1"))
+            path.write_text(json.dumps(model))
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                runner.read_job(path)
+
+    def test_optional_vertical_centre(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "model.json"
+            model = job()
+            path.write_text(json.dumps(model))
+            self.assertNotIn("g1_y", runner.read_job(path)[2])
+            model["components"][0]["y"] = 7.25
+            path.write_text(json.dumps(model))
+            self.assertEqual(runner.read_job(path)[2]["g1_y"], 7.25)
+
     def result(self, changes=None, database=None):
         config = mapping()
         if changes:

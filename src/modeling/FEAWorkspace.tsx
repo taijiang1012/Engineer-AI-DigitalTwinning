@@ -1,26 +1,11 @@
 import { useLanguage } from "../design/Language";
 import React, { useEffect, useState } from "react";
 import type { ModelSession } from "./engine";
-import { beamCaseSchema, beamReport, type BeamCase } from "./beamFE";
+import { ambiguousGirderSpan, beamCaseSchema, beamReport, type BeamCase } from "./beamFE";
 import { reportFreshness, type AnalysisReport } from "./analysis";
 import ResultComparison, { BeamPlot } from "./ResultComparison";
+import { caseKey, readCase, sameCase } from "./beamResultSchema";
 import "./fea.css";
-
-function caseKey(projectId: string) {
-  return "smartbridge.beam-case.v1." + projectId;
-}
-
-function readCase(projectId: string): BeamCase | undefined {
-  try {
-    const parsed = beamCaseSchema.safeParse(
-      JSON.parse(localStorage.getItem(caseKey(projectId)) || "null"),
-    );
-    if (parsed.success && parsed.data.load >= 0.0001 && [10, 20, 40].includes(parsed.data.elements)) return parsed.data;
-  } catch {
-    // Invalid or inaccessible storage starts with the visible default case.
-  }
-  return undefined;
-}
 
 export default function FEAWorkspace({
   session,
@@ -32,6 +17,9 @@ export default function FEAWorkspace({
   onChoose,
   onMaterial,
   children,
+  initialMode = "compute",
+  onCaseChange,
+  demo = false,
 }: {
   session: ModelSession;
   report: AnalysisReport | null;
@@ -42,10 +30,13 @@ export default function FEAWorkspace({
   onChoose: (id: string) => void;
   onMaterial: (id: string) => void;
   children: React.ReactNode;
+  initialMode?: "compute" | "reports";
+  onCaseChange?: (value: BeamCase) => void;
+  demo?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const [initialCase] = useState(() => readCase(session.bridgeId));
-  const [mode, setMode] = useState("compute"),
+  const [mode, setMode] = useState<"compute" | "compare" | "reports">(initialMode),
     [componentId, setComponentId] = useState(initialCase?.componentId || ""),
     [load, setLoad] = useState(String(initialCase?.load ?? 10)),
     [support, setSupport] = useState<BeamCase["support"]>(initialCase?.support || "pinned"),
@@ -62,13 +53,12 @@ export default function FEAWorkspace({
       candidates.find((c) => c.id === componentId) ||
       candidates.find((c) => c.id === session.selected) ||
       candidates[0];
+  const ambiguous = !!part && ambiguousGirderSpan(part);
   useEffect(() => {
-    const parsed = beamCaseSchema.safeParse({
-      componentId: part?.id,
-      load: Number(load),
-      support,
-      elements,
-    });
+    if (demo || !part) return;
+    const next = { componentId: part.id, load: Number(load), support, elements };
+    onCaseChange?.(next);
+    const parsed = beamCaseSchema.safeParse(next);
     if (!parsed.success || parsed.data.load < 0.0001 || ![10, 20, 40].includes(parsed.data.elements)) return;
     try {
       localStorage.setItem(caseKey(session.bridgeId), JSON.stringify(parsed.data));
@@ -76,13 +66,15 @@ export default function FEAWorkspace({
     } catch {
       setCaseStorageError("工况设置未能保存到浏览器。切换页面前请记下当前荷载、支承和单元数。");
     }
-  }, [session.bridgeId, part?.id, load, support, elements]);
+  }, [session.bridgeId, part?.id, load, support, elements, demo, onCaseChange]);
   useEffect(() => {
     // Case persistence never carries acceptance across a model/case change.
     setAck(false);
+    setError("");
   }, [session.bridgeId, session.revision, componentId, part?.id, load, support, elements]);
   const run = () => {
     setError("");
+    if (blocked || busy || demo || ambiguous || session.status !== "completed") return;
     if (!ack) {
       setError("请先确认等效梁假设及荷载定义。");
       return;
@@ -100,26 +92,36 @@ export default function FEAWorkspace({
         elements,
       });
       onReport(r);
+      setBaseline(0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "求解失败");
     } finally {
       setBusy(false);
     }
   };
-  const current =
-    report && reportFreshness(report, session).state === "current";
+  const current = report && reportFreshness(report, session).state === "current";
+  const beam = report?.analysis?.beam;
+  const mismatch = beam && !sameCase(beam.case, {
+    componentId: part?.id || "", load: Number(load), support, elements,
+  });
+  const supportLabels = {
+    pinned: t("两端简支"), fixed: t("两端固结"), cantilever: t("左端固结 / 右端自由"),
+  };
   return (
     <section className="fe-workspace" aria-label={t("有限元分析工作区")}>
+      {session.components.some(c => c.section) && <p role="note">{locale === "en"
+        ? "Detailed sections are for 3D review and GLB export. The simplified analysis does not model individual plates or bearing contact."
+        : "精细截面用于三维核对和 GLB 导出。简化分析未模拟各板件及支座接触。"}</p>}
       <header>
         <div>
           <h2>{t("有限元分析")}</h2>
         </div>
         <nav aria-label={t("分析功能")}>
-          {[
+          {!demo && ([
             ["compute", "工况设置"],
             ["compare", "前后对比"],
             ["reports", "分析报告"],
-          ].map(([v, label]) => (
+          ] as const).map(([v, label]) => (
             <button
               key={v}
               aria-pressed={mode === v}
@@ -130,6 +132,9 @@ export default function FEAWorkspace({
           ))}
         </nav>
       </header>
+      {mismatch && mode === "reports" && <p className="fe-notice" role="status">
+        {locale === "en" ? "The inputs differ from the last run. Recalculate before reviewing results." : "所选构件或工况与上次计算不同，请重新计算后再查阅确认。"}
+      </p>}
       {mode === "compute" ? (
         <div className="fe-grid">
           <form
@@ -154,11 +159,17 @@ export default function FEAWorkspace({
               >
                 {candidates.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {t(c.name)} · {c.id}
+                    {t(c.name)} · {c.id}{ambiguousGirderSpan(c) ? (locale === "en" ? " · Check axis" : " · 需核对轴向") : ""}
                   </option>
                 ))}
               </select>
             </label>
+            {ambiguous && <p className="fe-notice" role="alert">
+              {locale === "en"
+                ? "This solver requires a longitudinal beam with its span along X. Check the member direction and dimensions, or use the Abaqus model."
+                : "此计算要求纵向跨度沿 X 轴。请核对梁的轴向和尺寸，或使用 Abaqus 模型。"}
+            </p>}
+            {!part && <p className="fe-notice">{t("当前模型没有可用的主梁或桥面构件，请使用 Abaqus 三维分析。")}</p>}
             {part && (
               <>
                 <dl>
@@ -227,7 +238,7 @@ export default function FEAWorkspace({
                 <input
                   type="checkbox"
                   checked={!!part.materialConfirmed}
-                  disabled={blocked || session.status !== "completed"}
+                  disabled={blocked || part.materialConfirmed || session.status !== "completed"}
                   onChange={() => {
                     if (!part.materialConfirmed) onMaterial(part.id);
                   }}
@@ -249,7 +260,7 @@ export default function FEAWorkspace({
             {caseStorageError && <p className="fe-notice" role="status">{caseStorageError}</p>}
             <button
               className="fe-primary"
-              disabled={blocked || busy || session.status !== "completed"}
+              disabled={!part || ambiguous || blocked || busy || session.status !== "completed"}
             >
               {busy ? t("正在求解…") : t("运行梁有限元分析")}
             </button>
@@ -264,10 +275,19 @@ export default function FEAWorkspace({
             {report ? (
               <>
                 <p className="fe-notice">
-                  {current
+                  {mismatch ? t("工况已变化，请重新计算。") : report.status !== "completed" ? t("运行未确认完成")
+                    : report.analysis?.source === "demonstration" ? t("交互示例 · 非真实计算")
+                    : current
                     ? t("报告与当前模型一致")
                     : t("模型已修改，需重新计算。以下仅为旧结果。")}
                 </p>
+                {beam && <dl className="fe-run-data">
+                  <div><dt>{t("分析构件")}</dt><dd>{beam.case.componentId} · v{report.revision}</dd></div>
+                  <div><dt>{t("支承条件")}</dt><dd>{supportLabels[beam.case.support]}</dd></div>
+                  <div><dt>{t("梁单元数")}</dt><dd>{beam.case.elements}</dd></div>
+                  <div><dt>{locale === "en" ? "Line load" : "均布线荷载"}</dt><dd>{beam.case.load} kN/m</dd></div>
+                  <div><dt>{locale === "en" ? "Vertical reactions (L / R)" : "竖向反力（左 / 右）"}</dt><dd>{beam.reactionsKN.map(v => Number(v.toPrecision(6))).join(" / ")} kN</dd></div>
+                </dl>}
                 <details className="sc-analysis-scope">
                   <summary>{t("报告来源与计算范围")}</summary>
                   <p>{t(report.message)}</p>
@@ -307,9 +327,9 @@ export default function FEAWorkspace({
             )}
           </div>
         </div>
-      ) : mode === "compare" && !current && report ? (
+      ) : mode === "compare" && (!current || mismatch) && report ? (
         <p className="fe-notice">
-          {t("当前模型已改变，请重新分析后再比较；旧结果仍可在报告页回看。")}</p>
+          {mismatch ? (locale === "en" ? "Return to load setup to recalculate." : "请返回工况设置重新计算。") : t("当前模型已改变，请重新分析后再比较；旧结果仍可在报告页回看。")}</p>
       ) : mode === "compare" ? (
         <ResultComparison
           report={report}

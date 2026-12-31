@@ -110,7 +110,13 @@ assert.equal(
   interpretPrompt("材料改为钢材", before).parameters?.material,
   "Structural steel",
 );
+assert.equal(interpretPrompt("高度改为 1.6 米", before).parameters?.height, 1.6);
+assert.equal(interpretPrompt("set depth to 1.5 m", before).parameters?.height, 1.5);
+assert.equal(interpretPrompt("横向偏移 Z 改成 20 厘米", before).parameters?.offsetZ, 200);
+assert.equal(interpretPrompt("宽度改为 300 毫米，弹性模量设为 32 吉帕", before).parameters?.width, .3);
 for (const text of [
+  "宽度改为 300 兆帕",
+  "高度改为 1.6 米，同时修改荷载",
   "宽度改为 -1 m",
   "泊松比改为 0.8",
   "宽度改为 2 m，宽度改为 4 m",

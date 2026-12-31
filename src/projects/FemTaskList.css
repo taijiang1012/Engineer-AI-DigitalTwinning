@@ -1,0 +1,10 @@
+.pr-fem-tasks { display: grid; gap: .4rem; min-width: 0; }
+.pr-fem-tasks h4 { margin: 0; font-size: .9rem; }
+.pr-fem-tasks ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--pr-border); border-radius: 8px; }
+.pr-fem-tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .4rem .6rem; min-width: 0; }
+.pr-fem-tasks li + li { border-top: 1px solid var(--pr-border); }
+.pr-fem-tasks li.is-current { background: var(--pr-accent-soft); }
+.pr-fem-task-name { font-weight: 600; flex: 1 1 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-fem-task-meta { color: var(--pr-muted); font-size: .85rem; }
+.pr-fem-task-current { color: var(--pr-accent); font-size: .85rem; font-weight: 600; }
+.pr-fem-tasks li .pr-secondary { padding: .2rem .7rem; min-height: 0; }

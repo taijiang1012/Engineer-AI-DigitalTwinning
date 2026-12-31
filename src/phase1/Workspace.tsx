@@ -110,13 +110,12 @@ export default function Workspace() {
     [search, setSearch] = useState(params.get("q") || ""),
     [scope, setScope] = useState("all"),
     [view, setView] = useState<"map" | "split" | "list">("map"),
-    [selectedId, setSelectedId] = useState("SB-0001"),
+    [selectedId, setSelectedId] = useState(() => params.get("bridge") || "SB-0001"),
     [sheet, setSheet] = useState(false),
     [menu, setMenu] = useState(false),
     [modal, setModal] = useState<
-      "help" | "states" | "inspections" | "twin" | "export" | "planned" | null
+      "help" | "states" | "inspections" | "twin" | "export" | null
     >(null),
-    [planned, setPlanned] = useState(""),
     [scenario, setScenario] = useState<Scenario>(getMockScenario()),
     [token, setToken] = useState(""),
     [announcement, setAnnouncement] = useState("");
@@ -142,6 +141,7 @@ export default function Workspace() {
   );
   const inventory = useQuery({
     queryKey: ["bridges", filters, scenario],
+    refetchOnMount: config.mock ? "always" : true,
     queryFn: ({ signal }) => api.bridges(filters, signal),
     placeholderData: keepPreviousData,
     retry: 1,
@@ -152,13 +152,14 @@ export default function Workspace() {
   useEffect(() => {
     if (
       inventory.data &&
-      !inventory.isPlaceholderData &&
+      !inventory.isPlaceholderData && !inventory.isFetching &&
       !inventory.data.items.some((b) => b.id === selectedId)
     )
       setSelectedId(pendingSelected?.id || "");
   }, [
     inventory.data,
     inventory.isPlaceholderData,
+    inventory.isFetching,
     pendingSelected?.id,
     selectedId,
   ]);
@@ -234,10 +235,6 @@ export default function Workspace() {
     queryClient.cancelQueries();
     queryClient.removeQueries();
     setAnnouncement("模拟测试状态： " + value);
-  };
-  const plan = (feature: string) => {
-    setPlanned(feature);
-    setModal("planned");
   };
   const sheetPointer = useRef<{ y: number; pointer: number } | null>(null),
     suppressSheetClick = useRef(false);
@@ -854,7 +851,6 @@ export default function Workspace() {
               inspections: chinese(selected?.name || "") + " · 检查记录",
               twin: chinese(selected?.name || "数字孪生"),
               export: "导出桥梁数据",
-              planned: planned,
             }[modal]
           }
           subtitle={
@@ -1034,23 +1030,6 @@ export default function Workspace() {
                   description={t("当前数据源暂无该桥梁的检查记录。")}
                 />
               )}
-            </div>
-          )}
-          {modal === "planned" && (
-            <div className="p-dialog-body">
-              <section className="p-callout">
-                <strong>
-                  {planned === "运行分析" ? t("分析向导") : t("数字孪生生成暂不可用")}
-                </strong>
-                <p>
-                  {planned === "运行分析"
-                    ? t("求解请使用建模工作台的本地 Abaqus 流程。")
-                    : t("数字孪生生成需要数据导入和重建服务。此演示可查看已有的 glTF 示例模型。")}
-                </p>
-              </section>
-              <p>{t("当前没有提交作业，也没有生成工程结果。")}</p>
-              <button className="p-btn" onClick={() => setModal(null)}>
-                {t("返回桥梁详情")}</button>
             </div>
           )}
           {modal === "export" && (

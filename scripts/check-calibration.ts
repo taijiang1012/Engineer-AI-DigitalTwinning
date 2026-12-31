@@ -14,7 +14,22 @@ import {
   adviceContext,
   type Cycle,
 } from "../src/calibration/engine";
-import { advance, jobBody } from "../src/calibration/runner";
+import { advance, contextSchema, jobBody } from "../src/calibration/runner";
+
+const connectorCase = {
+  source: "a".repeat(64), deck: "case.inp", materials: { TEST: 1000 }, mapping: "",
+  channels: ["Left", "Right"], pairs: 1, edgePairs: [[0, 1]], measured: null,
+  nodes: [1, 2].map(node => ({ node, dof: "U3", instance: "" })),
+};
+const context = (overrides: Partial<typeof connectorCase>) => contextSchema.safeParse({
+  abaqus: true, machine: "fixture", codex: false, claude: false, case: { ...connectorCase, ...overrides },
+}).success;
+assert.ok(context({}));
+assert.ok(!context({ nodes: connectorCase.nodes.slice(1) }));
+assert.ok(!context({ channels: ["L", "L"] }));
+assert.ok(!context({ edgePairs: [[0, 0]] }));
+assert.ok(!context({ edgePairs: [[0, 2]] }));
+assert.ok(!context({ pairs: 2 }));
 
 const scope = { key: "trial", name: "Test fixture", version: 2 };
 const input = exampleInput("zh-CN");

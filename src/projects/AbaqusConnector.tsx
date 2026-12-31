@@ -1,13 +1,14 @@
 import { browserPair } from "./LocalAssistant";
 import { useLanguage } from "../design/Language";
-import { beamFields } from "./beamDemo";
+import { beamFields, staticBeamInput } from "./beamDemo";
+import { parameterSchema, type Parameters } from "../modeling/engine";
 import type { BeamDraft } from "./beamDemo";
 import { useEffect, useState } from "react";
 import { Plug } from "lucide-react";
 import { bridgeSchema, jobSchema, pilotSourcesSchema, readSimulation } from "./abaqusJob";
 import type { AbaqusJob, BridgeModel } from "./abaqusJob";
 import Calibration, { saveArtifact } from "./Calibration";
-import FemProgress from "./FemProgress";
+import { FemProgressHttp as FemProgress } from "./FemProgress";
 import type { Measurements, Simulation } from "./modalCalibration";
 
 const base = "http://127.0.0.1:8789";
@@ -22,7 +23,11 @@ function recentJob() {
   catch { return ""; }
 }
 
-export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?: BeamDraft; reviewItems: string[] }) {
+export default function AbaqusConnector({ beamDraft, reviewItems, onStaticTask }: {
+  beamDraft?: BeamDraft;
+  reviewItems: string[];
+  onStaticTask: (input: NonNullable<ReturnType<typeof staticBeamInput>>) => void;
+}) {
   const { locale, t } = useLanguage();
   const copy = (zh: string, en: string) => locale === "en" ? en : zh;
   const [protocol, setProtocol] = useState(false);
@@ -63,11 +68,18 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
 
   const [demoReady, setDemoReady] = useState(false);
   const [values, setValues] = useState<BeamDraft>({});
+  const [material, setMaterial] = useState<Parameters["material"] | "">("");
+  const staticInput = staticBeamInput(values, material);
   const [deck, setDeck] = useState("");
   const [ranDemo, setRanDemo] = useState(false);
   const fields = Object.entries(beamFields) as [keyof BeamDraft, (typeof beamFields)[keyof BeamDraft]][];
   useEffect(() => {
-    if (beamDraft) setValues(beamDraft);
+    if (beamDraft) {
+      setKind("demo");
+      setValues(beamDraft);
+      setMaterial("");
+      requestAnimationFrame(() => document.getElementById("pr-beam-demo")?.scrollIntoView());
+    }
     setApproved(false);
   }, [beamDraft]);
   useEffect(() => {
@@ -337,7 +349,7 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
       <div className="pr-parameter-heading">
       <h3>{copy("矩形简支梁", "Simply Supported Rectangular Beam")}</h3>
       <button type="button" className="pr-secondary" disabled={locked}
-        onClick={() => { setValues(Object.fromEntries(fields.map(([field, [, example]]) => [field, example]))); setApproved(false); }}>
+        onClick={() => { setMaterial(""); setValues(Object.fromEntries(fields.map(([field, [, example]]) => [field, example]))); setApproved(false); }}>
         {t("填入示例参数")}</button>
       </div>
       <p>{copy("核对六项参数。模型沿跨度划分为 24 个梁单元，一端铰支、一端滚支，求解前六阶固有频率。", "Review six parameters. The model uses 24 beam elements with pin and roller supports to solve for the first six natural frequencies.")}</p>
@@ -351,6 +363,25 @@ export default function AbaqusConnector({ beamDraft, reviewItems }: { beamDraft?
             setApproved(false);
           }} />
       </label>)}
+      </div>
+      <div className="pr-static-task">
+        <h3>{copy("浏览器静力分析", "Browser static analysis")}</h3>
+        <p>{copy("将六项参数复制到独立任务，核对材料后设置静力荷载与支承。此路径不计算模态频率。", "Copy these six values to a new task. Check the material, then set supports and a static load. This path does not calculate modal frequencies.")}</p>
+        <label className="pr-name-label">{t("材料类型")}
+          <select className="pr-name-input" value={material} disabled={locked}
+            onChange={event => setMaterial(parameterSchema.shape.material.safeParse(event.target.value).data ?? "")}>
+            <option value="">{copy("请选择材料", "Choose a material")}</option>
+            <option value="C40 concrete">{t("C40 混凝土")}</option>
+            <option value="C50 concrete">{t("C50 混凝土")}</option>
+            <option value="Structural steel">{t("结构钢")}</option>
+          </select>
+        </label>
+        {material && !staticInput && <p role="alert">{copy(
+          "请核对跨度 0.05–500 m、宽 0.05–50 m、高 0.05–60 m、弹性模量 10⁸–3×10¹¹ Pa、密度 500–25000 kg/m³ 和泊松比 0–0.49。",
+          "Check span 0.05–500 m, width 0.05–50 m, depth 0.05–60 m, E 10⁸–3×10¹¹ Pa, density 500–25000 kg/m³ and Poisson ratio 0–0.49."
+        )}</p>}
+        <button type="button" className="pr-secondary" disabled={locked || !staticInput}
+          onClick={() => staticInput && onStaticTask(staticInput)}>{copy("新建静力分析任务", "Create static analysis task")}</button>
       </div>
       {!protocol && <button type="button" className="pr-primary"
         disabled={locked || state !== "ready" || !demoReady || reviewItems.length > 0 || fields.some(([field]) => values[field] === undefined)}

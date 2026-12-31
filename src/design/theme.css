@@ -573,6 +573,9 @@ html[data-theme="dark"] :is(.l-layer-list b, .m-key) {
   background: #263b55;
   color: #dce8f9;
 }
+html[data-theme="dark"] .m-key.selected {
+  background: #f0c239;
+}
 @media (max-width: 1100px) {
   .l-app .l-header-tools .sb-focus-button {
     display: none;

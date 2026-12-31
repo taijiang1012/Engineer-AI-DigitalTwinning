@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Bridge } from "../api/schema";
 export const parameterSchema = z.object({
   length: z.number().min(0.05).max(500),
-  width: z.number().min(0.05).max(50),
+  // 10 mm minimum so slender rods (e.g. 1 1/2" hangers) keep their real diameter.
+  width: z.number().min(0.01).max(50),
   height: z.number().min(0.05).max(60),
   offsetX: z.number().min(-10000).max(10000),
   offsetZ: z.number().min(-10000).max(10000),
@@ -22,7 +23,7 @@ export const fields: {
   max: number;
 }[] = [
   { key: "length", label: "长度", unit: "m", step: 0.1, min: 0.05, max: 500 },
-  { key: "width", label: "宽度", unit: "m", step: 0.1, min: 0.05, max: 50 },
+  { key: "width", label: "宽度", unit: "m", step: 0.1, min: 0.01, max: 50 },
   {
     key: "height",
     label: "高度 / 厚度",
@@ -72,6 +73,20 @@ export const fields: {
     max: 0.49,
   },
 ];
+// Simplified cross-sections in metres. Box girders have two equal webs; box and
+// I sections need a bottom flange; T sections have none. Bearings are two steel
+// plates around a core whose plan is 85% of the outline (schematic only).
+const thickness = z.number().positive().finite();
+export const sectionSchema = z.union([
+  z.object({ type: z.enum(["box", "t", "i"]), web: thickness, top: thickness, bottom: thickness.optional() }).strict(),
+  z.object({ type: z.literal("bearing"), plate: thickness }).strict(),
+]);
+export type Section = z.infer<typeof sectionSchema>;
+const pathCoord = z.number().finite().min(-0.5).max(0.5);
+export const pathSchema = z.array(z.tuple([pathCoord, pathCoord])).min(2).max(64);
+// Unit direction of a straight beam or brace. Its length and cross-section remain local.
+export const memberAxisSchema = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+  .refine(v => Math.abs(Math.hypot(...v) - 1) < 1e-5, "Expected a unit direction");
 export const componentSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -84,15 +99,53 @@ export const componentSchema = z.object({
     "girder",
     "truss",
     "abutment",
+    "cable",
+    "hanger",
   ]),
   stage: z.number().int(),
   x: z.number(),
+  // Vertical centre in metres. Legacy templates use a kind-specific schematic elevation.
+  y: z.number().optional(),
   z: z.number(),
   parameters: parameterSchema,
+  section: sectionSchema.optional(),
+  // Cable polyline in local units: point = [u * length, v * height, 0] around the
+  // assembly centre. Only valid for kind "cable" (see validPath).
+  path: pathSchema.optional(),
+  memberAxis: memberAxisSchema.optional(),
   // Generated material values are examples until the user checks their source.
   materialConfirmed: z.boolean().optional(),
 });
 export type ModelComponent = z.infer<typeof componentSchema>;
+// A path is only meaningful for a cable; a missing path is always valid.
+export function validPath(kind: string, path: unknown): boolean {
+  if (path === undefined) return true;
+  return kind === "cable" && pathSchema.safeParse(path).success;
+}
+/** Section and path both suit the component kind. Cables and hangers never take a section. */
+export function validKindShape(c: Pick<ModelComponent, "kind" | "section" | "path" | "memberAxis">): boolean {
+  if ((c.kind === "cable" || c.kind === "hanger") && c.section !== undefined) return false;
+  if (c.memberAxis && c.kind !== "girder" && c.kind !== "truss" && c.kind !== "deck" && c.kind !== "arch" && c.kind !== "hanger" && c.kind !== "cable" && c.kind !== "pier") return false;
+  return validPath(c.kind, c.path);
+}
+/** validKindShape plus the section fitting inside the outline p. */
+export function validShape(c: Pick<ModelComponent, "kind" | "section" | "path" | "memberAxis" | "parameters">, p: Parameters = c.parameters): boolean {
+  return validKindShape(c) && validSection(c.kind, c.section, p);
+}
+// A missing section is always valid. Otherwise the section type must suit the
+// component kind and every plate must leave room inside the outline.
+export function validSection(kind: string, section: ModelComponent["section"], p: Parameters): boolean {
+  if (section === undefined) return true;
+  const parsed = sectionSchema.safeParse(section);
+  if (!parsed.success) return false;
+  const sec = parsed.data;
+  const { height, width } = p;
+  if (sec.type === "bearing") return kind === "bearing" && 2 * sec.plate < height;
+  if (kind !== "girder") return false;
+  if (sec.type === "t") return sec.bottom === undefined && sec.top < height && sec.web < width;
+  if (sec.bottom === undefined || sec.top + sec.bottom >= height) return false;
+  return sec.type === "box" ? 2 * sec.web < width : sec.web < width;
+}
 export const parameterChangeSchema = z.object({
   field: z.enum(["length", "width", "height", "offsetX", "offsetZ", "elasticModulus", "density", "poisson", "material"]),
   label: z.string(),
@@ -330,7 +383,7 @@ export function latestUndoTarget(s: ModelSession) {
   };
 }
 export function transition(s: ModelSession, e: Event): ModelSession {
-  if (e.type === "reset") return e.session;
+  if (e.type === "reset") return e.session.components.every(validKindShape) ? e.session : s;
   if (e.type === "select")
     return s.components.some((c) => c.id === e.id)
       ? { ...s, selected: e.id }
@@ -376,7 +429,7 @@ export function transition(s: ModelSession, e: Event): ModelSession {
     const component = s.components.find((item) => item.id === e.id);
     if (!component) return s;
     const parsed = parameterSchema.safeParse(e.parameters ?? component.parameters);
-    if (!parsed.success) return s;
+    if (!parsed.success || !validShape(component, parsed.data)) return s;
     const diffs = parameterChanges(component.parameters, parsed.data);
     if (!diffs.length && component.materialConfirmed) return s;
     const id = crypto.randomUUID();
@@ -401,6 +454,7 @@ export function transition(s: ModelSession, e: Event): ModelSession {
     if (
       !c ||
       !parsed.success ||
+      !validShape(c, parsed.data) ||
       (e.type === "apply" && c.stage > s.stage) ||
       !changes(c.parameters, parsed.data).length
     )
@@ -468,7 +522,7 @@ export function interpretPrompt(
   const aliases: Record<Field, string> = {
     length: "长度|length",
     width: "宽度|width",
-    height: "高度|厚度|height|thickness",
+    height: "高度|厚度|height|depth|thickness",
     offsetX: "纵向偏移(?:\\s*X)?|偏移\\s*X|offset\\s*X",
     offsetZ: "横向偏移(?:\\s*Z)?|偏移\\s*Z|offset\\s*Z",
     elasticModulus: "弹性模量(?:\\s*E)?|modulus|\\bE\\b",
@@ -480,7 +534,7 @@ export function interpretPrompt(
     const re = new RegExp(
       "(?:" +
         aliases[f.key] +
-        ")\\s*(?:改为|设为|设置为|调整为|设置成|为|to|=|:|：)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*(GPa|MPa|kg/m[³3]|kg／m³|mm|cm|m)?",
+        ")\\s*(?:改为|改成|设为|设置为|调整为|设置成|为|to|=|:|：)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*(GPa|MPa|kg/m[³3]|kg／m³|mm|cm|m|毫米|厘米|米|吉帕|兆帕|千克每立方米)?",
       "gi",
     );
     const found = [...text.matchAll(re)];
@@ -490,8 +544,11 @@ export function interpretPrompt(
       };
     const m = found[0];
     if (!m) continue;
-    let value = Number(m[1]),
-      unit = (m[2] || "").toLowerCase();
+    let value = Number(m[1]);
+    const units: Record<string, string> = {
+      毫米: "mm", 厘米: "cm", 米: "m", 吉帕: "gpa", 兆帕: "mpa", 千克每立方米: "kg/m³",
+    };
+    const unit = units[m[2]] ?? (m[2] || "").toLowerCase();
     if (["length", "width", "height"].includes(f.key)) {
       if (unit && !["m", "mm", "cm"].includes(unit))
         return { message: f.label + "需要长度单位 m、cm 或 mm。" };
@@ -584,18 +641,25 @@ export function sessionKey(id: string) {
 export function restoreSession(
   raw: string | null,
   bridge: Pick<Bridge, "id" | "length" | "model">,
+  inputs?: ModelComponent[],
 ): ModelSession {
+  const expected = initialSession(bridge);
+  if (inputs?.length) {
+    expected.components = inputs;
+    expected.selected = inputs[0].id;
+    expected.checkpointConfirmed = !inputs.some(c => c.id === "B2");
+  }
   if (raw) {
     try {
       const parsed = sessionSchema.parse(JSON.parse(raw));
-      const expected = initialSession(bridge);
       if (
         parsed.bridgeId === bridge.id &&
         parsed.components.length === expected.components.length &&
         expected.components.every((c) =>
           parsed.components.some((p) => p.id === c.id && p.kind === c.kind),
         ) &&
-        parsed.components.some((c) => c.id === parsed.selected)
+        parsed.components.some((c) => c.id === parsed.selected) &&
+        parsed.components.every(validKindShape)
       )
         return {
           ...parsed,
@@ -603,5 +667,5 @@ export function restoreSession(
         };
     } catch {}
   }
-  return initialSession(bridge);
+  return expected;
 }

@@ -1,0 +1,376 @@
+{
+ "_note": "Synthetic simply supported beam TEST-S1, Ziluo fem run R20261225-220945 (GET /fem/tasks/sheet shape, build reduced as the connector does). Sheet row M1 'G-07' links to build component G07 only through model_ref.sections. buildSections holds the build fields the connector drops today (elset, section_data, n1).",
+ "runId": "R20261225-220945",
+ "stage": 2,
+ "state": "waiting",
+ "sheet": {
+  "units": "m-kg-s (Pa)",
+  "axes": {
+   "vertical": "Y",
+   "along": "X"
+  },
+  "global": {
+   "dimensions": {
+    "status": "given",
+    "value": "跨长 12000 mm，梁高 800 mm，宽 400 mm；原点在构件中心",
+    "where": "TEST-S1.pdf p1"
+   },
+   "weight": {
+    "status": "na",
+    "why": "资料只给了线荷载 10 kN/m（含自重），没有给总重"
+   }
+  },
+  "materials": {
+   "C40": {
+    "class": "concrete",
+    "status": "given",
+    "where": "TEST-S1.pdf p1",
+    "fck_MPa": 40,
+    "E_GPa": 30,
+    "density_kgm3": 2450,
+    "nu": 0.2
+   }
+  },
+  "components": [
+   {
+    "id": "M1",
+    "name": "简支梁 G-07",
+    "kind": "beam",
+    "count": 1,
+    "location": {
+     "status": "given",
+     "value": "X = -6.0 … 6.0 m，形心轴 Y = 0，Z = 0",
+     "where": "TEST-S1.pdf p1",
+     "at": {
+      "y": [
+       0.0
+      ],
+      "z": [
+       0.0
+      ]
+     }
+    },
+    "section": {
+     "status": "given",
+     "value": "实心矩形 宽 400 × 高 800 mm（高沿 Y）",
+     "where": "TEST-S1.pdf p1",
+     "orient": {
+      "dim": "h",
+      "along": "Y"
+     }
+    },
+    "material": {
+     "status": "given",
+     "value": "C40",
+     "where": "TEST-S1.pdf p1"
+    },
+    "model_ref": {
+     "sections": [
+      "G07"
+     ]
+    }
+   }
+  ],
+  "connections": [],
+  "supports": [
+   {
+    "id": "S1",
+    "name": "左端铰支座",
+    "of": [
+     "M1"
+    ],
+    "location": {
+     "status": "given",
+     "value": "X = -6.0 m，梁轴线处（图注：无偏心）",
+     "where": "TEST-S1.pdf p1"
+    },
+    "dofs": {
+     "status": "given",
+     "value": "铰：三个平动约束；绕梁轴扭转约束（叉形支承）",
+     "where": "TEST-S1.pdf p1 “Left pin”"
+    }
+   },
+   {
+    "id": "S2",
+    "name": "右端辊轴支座",
+    "of": [
+     "M1"
+    ],
+    "location": {
+     "status": "given",
+     "value": "X = +6.0 m，梁轴线处（图注：无偏心）",
+     "where": "TEST-S1.pdf p1"
+    },
+    "dofs": {
+     "status": "given",
+     "value": "辊轴：竖向 Y 和横向 Z 约束，纵向 X 自由；绕梁轴扭转约束（叉形支承）",
+     "where": "TEST-S1.pdf p1 “right roller”"
+    }
+   }
+  ],
+  "restraints": {
+   "none": true,
+   "where": "TEST-S1.pdf p1（没有支座详图）"
+  },
+  "envelope": {
+   "sides": {
+    "none": true,
+    "where": "TEST-S1.pdf p1 立面，未画围护"
+   },
+   "top": [
+    "N1"
+   ],
+   "underside": {
+    "none": true,
+    "where": "TEST-S1.pdf p1 立面，未画底面封板"
+   }
+  },
+  "nonstructural": [
+   {
+    "id": "N1",
+    "name": "使用荷载中自重以外的部分",
+    "mass": {
+     "status": "given",
+     "where": "TEST-S1.pdf p1 “service load 10 kN/m, including self weight”",
+     "parts": [
+      {
+       "what": "构件中心线使用荷载（含自重）",
+       "value": 10.0,
+       "unit": "kN/m",
+       "allowance": true
+      },
+      {
+       "what": "减去单元已计入的自重 0.4×0.8×2450×9.81",
+       "value": -7.691,
+       "unit": "kN/m"
+      }
+     ]
+    },
+    "quantity": {
+     "value": 12.0,
+     "unit": "m",
+     "where": "TEST-S1.pdf p1 跨长 12000"
+    },
+    "on": {
+     "status": "given",
+     "value": "沿梁中心线均布",
+     "where": "TEST-S1.pdf p1"
+    },
+    "extent": {
+     "x": [
+      -6.0,
+      6.0
+     ]
+    }
+   }
+  ],
+  "sources": [
+   {
+    "file": "inputs/description.txt",
+    "part": "全文（一句）",
+    "read": true,
+    "took": "任务：简支梁，只建模"
+   },
+   {
+    "file": "inputs/drawings/TEST-S1.pdf",
+    "part": "p1（唯一一页）",
+    "read": true,
+    "took": "跨长、截面、材料、支座、线荷载 N1"
+   }
+  ],
+  "conflicts": []
+ },
+ "resolved": {
+  "created": "2026-12-25T22:10:42",
+  "units": "m-kg-s (Pa)",
+  "axes": {
+   "vertical": "Y",
+   "along": "X"
+  },
+  "materials": {
+   "C40": {
+    "E": 30000000000.0,
+    "density": 2450.0,
+    "nu": 0.2,
+    "E_GPa": 30,
+    "density_kgm3": 2450,
+    "basis": "E given; density given"
+   }
+  },
+  "nonstructural": [
+   {
+    "id": "N1",
+    "name": "使用荷载中自重以外的部分",
+    "status": "given",
+    "weight": 2.309,
+    "weight_unit": "kN/m",
+    "spread_over": "length",
+    "arithmetic": "10 kN/m - 7.691 kN/m = 2.309 kN/m (158.2 plf)",
+    "total_kN": 27.708,
+    "allowance": {
+     "table_kN": 27.708,
+     "provision_kN": 120.0,
+     "drawn_kN": null,
+     "lower_kN": 0.0,
+     "lower_factor": 0.0,
+     "covers": [],
+     "floor": "drawn"
+    },
+    "on": "沿梁中心线均布",
+    "quantity": {
+     "value": 12.0,
+     "unit": "m",
+     "where": "TEST-S1.pdf p1 跨长 12000"
+    },
+    "mass_per_length": 235.452,
+    "total_mass": 2825.43
+   }
+  ],
+  "components": [
+   {
+    "id": "M1",
+    "name": "简支梁 G-07",
+    "kind": "beam",
+    "section": "实心矩形 宽 400 × 高 800 mm（高沿 Y）",
+    "material": "C40"
+   }
+  ],
+  "state": {
+   "status": "convention",
+   "rule": "state_linear",
+   "value": "没有刚度取决于内力的构件：在不加载的线性模型上算频率（由工具确定）",
+   "auto": true,
+   "by_tool": true,
+   "force_dependent": []
+  },
+  "modes": 60,
+  "nonstructural_total_mass": 2825.43,
+  "nonstructural_total_kN": 27.708,
+  "nonstructural_lower_kN": 0.0
+ },
+ "components": [],
+ "drawings": [
+  "TEST-S1.pdf"
+ ],
+ "build": {
+  "file": "initial.build.json",
+  "title": "TEST-S1 simply supported girder G-07",
+  "up": "y",
+  "units": null,
+  "components": {
+   "G07": {
+    "element": "B31",
+    "material": "C40",
+    "n_elements": 48,
+    "geometry": [
+     {
+      "points": [
+       [
+        -6.0,
+        0.0,
+        0.0
+       ],
+       [
+        6.0,
+        0.0,
+        0.0
+       ]
+      ],
+      "elements": 48
+     }
+    ]
+   }
+  },
+  "supports": {
+   "S1": {
+    "condition": "pinned",
+    "dofs": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "nodes": [
+     [
+      1,
+      -6.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   "S2": {
+    "condition": "roller",
+    "dofs": [
+     2,
+     3,
+     4
+    ],
+    "nodes": [
+     [
+      2,
+      6.0,
+      0.0,
+      0.0
+     ]
+    ]
+   }
+  },
+  "materials": {
+   "C40": {
+    "E": 30000000000.0,
+    "nu": 0.2,
+    "density": 2450.0,
+    "G": 12500000000.0
+   }
+  },
+  "counts": {
+   "nodes": 49,
+   "elements": 97,
+   "equations": 0,
+   "mpc": 0
+  }
+ },
+ "buildSections": {
+  "G07": {
+   "elset": "G07",
+   "section": "G07_RECT",
+   "section_type": "RECT",
+   "section_data": {
+    "kind": "RECT",
+    "dims": [
+     0.4,
+     0.8
+    ],
+    "props": {
+     "A": 0.32000000000000006,
+     "I11": 0.01706666666666667,
+     "I22": 0.004266666666666668,
+     "I12": 0.0,
+     "J": 0.01171866666666667,
+     "Iw": 0.0
+    },
+    "node_to_top": 0.4,
+    "node_to_bottom": 0.4
+   },
+   "n1": [
+    [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   ]
+  }
+ },
+ "params": {
+  "L": 12.0,
+  "b": 0.4,
+  "h": 0.8,
+  "E_C40": 30000000000.0,
+  "nu_C40": 0.2,
+  "rho_C40": 2450.0,
+  "N1_total_mass": 2825.43,
+  "max_len": 0.25
+ },
+ "openQuestions": []
+}

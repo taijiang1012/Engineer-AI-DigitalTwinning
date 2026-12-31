@@ -23,7 +23,7 @@ export const bridgeSchema = z.object({
   ]),
   status: statusSchema,
   hasModel: z.boolean(),
-  model: z.enum(["arch", "girder", "concrete", "truss"]),
+  model: z.enum(["arch", "girder", "concrete", "truss", "suspension"]),
   type: z.string(),
   length: z.number().positive(),
   year: z.number().int().nullable(),

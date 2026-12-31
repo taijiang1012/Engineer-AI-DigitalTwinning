@@ -1,0 +1,420 @@
+.fcal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--fp-line);
+  border-radius: 10px;
+  background: var(--fp-card);
+  color: var(--fp-text);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.fcal-head h4 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.fcal-panel > *,
+.fcal-section > *,
+.fcal-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fcal-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--fp-card-open);
+  min-width: 0;
+}
+
+.fcal-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fcal-actions > * {
+  max-width: 100%;
+}
+
+.fcal-section-head h5 {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.fcal-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card-open);
+}
+
+.fcal-banner.is-info {
+  color: var(--fp-info);
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+}
+
+.fcal-banner.is-ok {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fcal-banner.is-warn {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fcal-banner.is-err {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+.fcal-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fcal-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .fcal-grid-3,
+  .fcal-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fcal-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+
+.fcal-field label {
+  color: var(--fp-muted);
+  font-weight: 600;
+}
+
+.fcal-input,
+.fcal-select,
+.fcal-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--fp-line);
+  border-radius: 6px;
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.fcal-textarea {
+  resize: vertical;
+  min-height: 54px;
+}
+
+.fcal-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  contain: inline-size;
+  border: 1px solid var(--fp-line);
+  border-radius: 6px;
+}
+
+.fcal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  background: var(--fp-card);
+}
+
+.fcal-table th,
+.fcal-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--fp-line);
+  vertical-align: top;
+}
+
+.fcal-table th {
+  font-weight: 700;
+  color: var(--fp-muted);
+  background: var(--fp-card-open);
+  white-space: nowrap;
+}
+
+.fcal-table code {
+  font-family: var(--fp-mono);
+  font-size: 0.74rem;
+  word-break: break-all;
+}
+
+.fcal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.fcal-badge.is-ok {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fcal-badge.is-warn {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fcal-badge.is-err {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+.fcal-badge.is-info {
+  color: var(--fp-info);
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+}
+
+.fcal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fcal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fcal-btn:hover:not(:disabled) {
+  border-color: var(--fp-info);
+}
+
+.fcal-btn.is-primary {
+  background: var(--fp-ok);
+  border-color: var(--fp-ok);
+  color: #fff;
+}
+
+.fcal-btn.is-danger {
+  background: var(--fp-err);
+  border-color: var(--fp-err);
+  color: #fff;
+}
+
+html[data-theme="dark"] .fcal-btn.is-primary,
+html[data-theme="dark"] .fcal-btn.is-danger {
+  color: #0b141f;
+}
+
+.fcal-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fcal-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--fp-card);
+  min-width: 0;
+}
+
+.fcal-card.is-best {
+  border-color: var(--fp-ok-line);
+}
+
+.fcal-card.is-invalid {
+  border-color: var(--fp-warn-line);
+}
+
+.fcal-diff {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--fp-line);
+  background: var(--fp-card-open);
+  font-family: var(--fp-mono);
+  font-size: 0.73rem;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  word-break: break-word;
+}
+
+.fcal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.76rem;
+  color: var(--fp-muted);
+}
+
+.fcal-muted {
+  color: var(--fp-muted);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.fcal-upload-label {
+  position: relative;
+  overflow: hidden;
+}
+
+.fcal-upload-label input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fcal-auto-form {
+  display: grid;
+  gap: 12px;
+}
+.fcal-checks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fcal-checks label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.fcal-errors {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.fcal-checks legend {
+  padding: 0 0 6px;
+  font-size: 12px;
+}
+
+/* The status colours of the task panels, for the local Abaqus status shown on other pages */
+.fcal-local {
+  display: grid;
+  gap: 8px;
+  --fp-bg: var(--wb-panel, var(--pr-surface, #fff));
+  --fp-card: var(--wb-inset, #f6f7f8);
+  --fp-card-open: var(--wb-panel, var(--pr-surface, #fff));
+  --fp-line: var(--wb-line, var(--pr-border, #d5dfe9));
+  --fp-line-strong: color-mix(in srgb, var(--fp-line) 75%, var(--fp-text) 25%);
+  --fp-text: var(--wb-text, var(--pr-text, #192e45));
+  --fp-body: var(--wb-body, var(--pr-muted, #424b4e));
+  --fp-muted: var(--wb-note, var(--pr-muted, #526277));
+  --fp-gold: var(--wb-gold, #f2c556);
+  --fp-gold-hover: #ffda75;
+  --fp-gold-ink: #211a0b;
+  --fp-gold-soft: #fff7e0;
+  --fp-gold-line: #e4c062;
+  --fp-accent-text: #7a5200;
+  --fp-ok: #1f6b49;
+  --fp-ok-bg: #e8f5ee;
+  --fp-ok-line: #b4dfc7;
+  --fp-warn: #945600;
+  --fp-warn-bg: #fff4df;
+  --fp-warn-line: #ebcb8d;
+  --fp-err: #a42828;
+  --fp-err-bg: #fdecec;
+  --fp-info: #2d5c94;
+  --fp-info-bg: #ebf2fa;
+  --fp-info-line: #c4d7ec;
+  --fp-mono: var(--wb-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  color: var(--fp-text);
+}
+html[data-theme="dark"] .fcal-local {
+  --fp-bg: var(--wb-panel, var(--pr-surface, #111d2d));
+  --fp-card: #152233;
+  --fp-card-open: #101b2a;
+  --fp-line: var(--wb-line, var(--pr-border, #2d3d52));
+  --fp-text: var(--wb-text, var(--pr-text, #e7eef8));
+  --fp-body: #c9d4e3;
+  --fp-muted: #9eb0c6;
+  --fp-gold-soft: #2c2515;
+  --fp-gold-line: #6b5624;
+  --fp-accent-text: #f3c962;
+  --fp-ok: #8fd5ae;
+  --fp-ok-bg: #153023;
+  --fp-ok-line: #27543e;
+  --fp-warn: #f2c975;
+  --fp-warn-bg: #322614;
+  --fp-warn-line: #624a20;
+  --fp-err: #f5a6a6;
+  --fp-err-bg: #3b1e1e;
+  --fp-info: #9ac5f8;
+  --fp-info-bg: #172a40;
+  --fp-info-line: #2c4a6b;
+}

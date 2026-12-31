@@ -1,25 +1,36 @@
 import { useLanguage } from "../design/Language";
 import React from "react";
+import { sameCase } from "./beamResultSchema";
 import { displacementComparison, type AnalysisReport } from "./analysis";
 export function compatibleFindings(
   before: AnalysisReport,
   after: AnalysisReport,
 ) {
   if (
+    before.status !== "completed" || after.status !== "completed" ||
     before.bridgeId !== after.bridgeId ||
+    (before.analysis?.source === "browser-beam-fe" && (
+      !before.analysis.beam || !after.analysis?.beam ||
+      !sameCase(before.analysis.beam.case, after.analysis.beam.case)
+    )) ||
     before.analysis?.source !== after.analysis?.source ||
     before.analysis?.source === "demonstration"
   )
     return [];
   return (after.analysis?.findings || []).flatMap((a) => {
-    const b = before.analysis?.findings.find(
+    const matches = before.analysis?.findings.filter(
       (b) =>
         b.componentId === a.componentId &&
         b.metric === a.metric &&
         b.context?.step === a.context?.step &&
         b.context?.loadCase === a.context?.loadCase &&
-        b.context?.frame === a.context?.frame,
+        b.context?.frame === a.context?.frame &&
+        b.context?.instance === a.context?.instance &&
+        b.context?.setType === a.context?.setType &&
+        b.context?.setName === a.context?.setName &&
+        b.context?.field === a.context?.field,
     );
+    const b = matches?.length === 1 ? matches[0] : undefined;
     if (
       !a.componentId ||
       !b ||

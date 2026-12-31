@@ -90,6 +90,7 @@ if __name__ == "__main__":
         stop_running()
     if not ready():
         shutil.copy2(Path(__file__).with_name(script.name), script)
+        shutil.copytree(Path(__file__).with_name("solve-kit"), root / "solve-kit", dirs_exist_ok=True)
         registration()
     for _ in range(25):
         if ready():

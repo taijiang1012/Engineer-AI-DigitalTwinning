@@ -14,20 +14,20 @@ function findingLabel(finding: AnalysisFinding) {
   return comparison.exceeded === null ? "待补充" : comparison.exceeded ? "超过目标" : "未超过目标";
 }
 
-export default function AnalysisPanel({ session, report, activeId, onFinding, onImport, onDemo, onAbaqus, error }: {
-  session: ModelSession; report: AnalysisReport | null; activeId: string | null;
+export default function AnalysisPanel({ session, report, caseChanged = false, activeId, onFinding, onImport, onDemo, onAbaqus, error }: {
+  session: ModelSession; report: AnalysisReport | null; caseChanged?: boolean; activeId: string | null;
   onFinding: (finding: AnalysisFinding) => void; onImport: (file: File) => void;
   onDemo: () => void; onAbaqus: () => void; onTree?: () => void; error: string;
 }) {
   const { t } = useLanguage();
   const freshness = report ? reportFreshness(report, session) : null;
-  const current = freshness?.state === "current";
-  const stale = freshness?.state === "stale";
-  const statusLabel = !report ? "尚未导入结果" : stale ? "需要重新计算" : current ? "与当前模型一致" : "结果待核对";
+  const current = !caseChanged && report?.status === "completed" && freshness?.state === "current";
+  const stale = caseChanged || freshness?.state === "stale";
+  const statusLabel = report?.status === "failed" ? "运行未确认完成" : !report ? "尚未导入结果" : stale ? "需要重新计算" : current ? "与当前模型一致" : "结果待核对";
   return <aside className="m-analysis-panel" aria-label={t("分析结果")}>
     <div className="a-results-toolbar">
       <div className="a-results-heading"><h2>{t("分析结果")}</h2><span className={"a-results-status " + (current ? "current" : report ? "warning" : "")} role="status">
-        {stale ? <RefreshCw size={13}/> : current ? <CheckCircle2 size={13}/> : null}{statusLabel}
+        {stale ? <RefreshCw size={13}/> : current ? <CheckCircle2 size={13}/> : null}{t(statusLabel)}
       </span>{report && <span className="a-result-count">{report.analysis?.findings.length || 0} {t(" 条结果")}</span>}</div>
       <div className="a-import-actions">
         <label className="m-button secondary a-upload"><FileUp size={16}/>{t("导入报告")}<input type="file" accept=".json,application/json" aria-label={t("导入分析结果报告")} onChange={(event) => {
@@ -47,7 +47,7 @@ export default function AnalysisPanel({ session, report, activeId, onFinding, on
         <div className="a-report-summary">
           {freshness?.state !== "current" && <div className="a-notice warning a-stale-notice"><strong>{stale ? t("需要重新计算") : t("此报告暂不能关联模型")}</strong><p>{t(freshness?.reason ?? "")}</p><small>{t("旧数值仅供回看，不代表修改后的模型。")}</small></div>}
           <div className={"a-report-meta " + (report.analysis?.source === "demonstration" ? "demo" : "")}>
-            <strong>{report.analysis?.source === "demonstration" ? t("交互示例 · 非真实计算") : report.analysis?.source==="browser-beam-fe" ? t("简化梁有限元求解完成") : report.status === "completed" ? t("已导入运行报告") : t("运行未确认完成")}</strong>
+            <strong>{report.analysis?.source === "demonstration" ? t("交互示例 · 非真实计算") : report.status === "completed" && report.analysis?.source==="browser-beam-fe" ? t("简化梁有限元求解完成") : report.status === "completed" ? t("已导入运行报告") : t("运行未确认完成")}</strong>
             <span>{report.bridgeId} {t(" · 报告 v")}{report.revision} {t(" / 当前 v")}{session.revision}</span>
             <p>{t(report.message)}</p>
           </div>
@@ -56,8 +56,8 @@ export default function AnalysisPanel({ session, report, activeId, onFinding, on
         {!report.analysis?.findings.length ? <p className="a-notice">{t("这份报告只有运行状态，没有可定位的部件结果。请按新版运行说明导出位移结果及构件映射。")}</p> : <div className="a-findings" aria-label={t("计算结果列表")}>
           {report.analysis.findings.map((finding) => {
             const { component } = resolveFinding(finding, session);
-            const located = !!component && current;
-            const label = stale ? "旧结果 · 需要重新计算" : !current ? "待核对结果" : component ? findingLabel(finding) : "暂未定位";
+            const located = !!component && current && report.status === "completed";
+            const label = report.status === "failed" ? "运行未确认完成" : stale ? "旧结果 · 需要重新计算" : !current ? "待核对结果" : component ? findingLabel(finding) : "暂未定位";
             return <button key={finding.id} className={"a-finding " + (activeId === finding.id ? "active " : "") + (stale ? "stale" : "")}
               aria-pressed={activeId === finding.id} onClick={() => onFinding(finding)}>
               <span className="a-finding-top"><span>{t(label)}</span><span>{finding.componentId || t("无构件编号")}</span></span>
@@ -80,7 +80,7 @@ export function AnalysisDetail({ report, finding, session, disabled, onLocate, o
   const [showCause, setShowCause] = useState(false);
   const freshness = reportFreshness(report, session);
   const resolution = resolveFinding(finding, session);
-  const usable = freshness.state === "current" && !!resolution.component;
+  const usable = report.status === "completed" && freshness.state === "current" && !!resolution.component;
   const comparison = displacementComparison(finding);
   return <section className="a-detail" aria-label={t("所选分析结果")}>
     <span className="m-overline">{freshness.state === "stale" ? t("旧计算结果 · 需要重新计算") : report.analysis?.source === "demonstration" ? t("示例结果 · 未执行求解") : t("所选计算结果")}</span>
@@ -89,7 +89,7 @@ export function AnalysisDetail({ report, finding, session, disabled, onLocate, o
       <div><dt>{finding.limitSource === "user" ? t("用户补充目标") : t("设定目标")}</dt><dd>{formatValue(finding.limit)} {finding.limit === null ? "" : finding.unit}</dd></div></dl>
     <p className="a-comparison">{finding.actual === null ? t("未提供可用计算值，无法判断是否超过目标。") : finding.limit === null ? t("尚未填写目标值，无法判断是否超过目标。") : comparison.exceeded ? t("这条记录的位移超过设定目标。") : t("这条记录的位移未超过设定目标；其他指标仍需核查。")}</p>
     <p className="a-provenance">{finding.context?.step ? formatMessage("分析步：{0}", finding.context.step) : t("未提供分析步")}{finding.context?.frame !== undefined ? formatMessage(" · 帧 {0}", finding.context.frame) : ""}<br/>{finding.context?.loadCase || t("未提供工况说明")}</p>
-    {!usable && <p className="a-notice warning"><AlertCircle size={16}/>{t(freshness.state !== "current" ? freshness.reason : resolution.reason)} {t(" 当前不关联其他部件的参数。")}</p>}
+    {!usable && report.status !== "failed" && <p className="a-notice warning"><AlertCircle size={16}/>{t(freshness.state !== "current" ? freshness.reason : resolution.reason)} {t(" 当前不关联其他部件的参数。")}</p>}
     {report.status === "failed" && <p className="a-notice warning">{t("运行未确认完成，提取数值仅供核查。")}</p>}
     {finding.supplement && <div className="a-notice"><strong>{t("用户补充")}</strong><span>{finding.supplement.loadCaseNote || t("未补充工况说明")}</span><p>{finding.supplement.note}</p><small>{t("原始计算工况保持不变。")}</small></div>}
     <div className="a-detail-actions">

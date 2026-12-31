@@ -1,8 +1,9 @@
 import { useLanguage } from "../design/Language";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Box, Check, CheckCircle2, ChevronDown, FileText, Info, Save, ShieldCheck } from "lucide-react";
-import { fields, parameterSchema, type ModelComponent, type ModelSession, type Parameters } from "../modeling/engine";
+import { ArrowRight, BookOpen, Box, Check, CheckCircle2, ChevronDown, FileText, Info, PanelRightClose, Save, ShieldCheck } from "lucide-react";
+import { validSection, fields, parameterSchema, type ModelComponent, type ModelSession, type Parameters } from "../modeling/engine";
 import { getEvidence, setEvidence, type EvidenceRecord, type TaskState } from "./workflow";
+import { formatParamValue, stripTrailingId } from "./format";
 import "./inspector.css";
 
 type ParameterKey = keyof Parameters;
@@ -25,7 +26,7 @@ const sourceLabels: Record<EvidenceRecord["source"], string> = {
 };
 const keyLabel = (key: ParameterKey) => key === "material" ? "材料" : fields.find((item) => item.key === key)?.label ?? key;
 const keyUnit = (key: ParameterKey) => fields.find((item) => item.key === key)?.unit ?? "";
-const displayValue = (key: ParameterKey, value: string | number) => key === "material" ? materialNames[value as Parameters["material"]] ?? String(value) : String(value);
+const displayValue = (key: ParameterKey, value: string | number) => key === "material" ? materialNames[value as Parameters["material"]] ?? String(value) : formatParamValue(key, value);
 const parameterDraft = (parameters: Parameters): ParameterDraft => Object.fromEntries(parameterKeys.map((key) => [key, String(parameters[key])])) as ParameterDraft;
 const evidenceDraft = (record?: EvidenceRecord): EvidenceDraft => ({ source: record?.source ?? "drawing", reference: record?.reference ?? "", note: record?.note ?? "" });
 const allEvidenceDrafts = (task: TaskState, componentId: string): EvidenceDrafts => Object.fromEntries(parameterKeys.map((key) => [key, evidenceDraft(getEvidence(task, componentId, key))])) as EvidenceDrafts;
@@ -54,12 +55,14 @@ export type TaskInspectorProps = {
   onApply: (parameters: Parameters) => void;
   onConfirmMaterial: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onCollapse?: () => void;
 };
 
-export function TaskInspector({ session, component, task, blocked, onTaskChange, onApply, onConfirmMaterial, onDirtyChange }: TaskInspectorProps) {
+export function TaskInspector({ session, component, task, blocked, onTaskChange, onApply, onConfirmMaterial, onDirtyChange, onCollapse }: TaskInspectorProps) {
   const { locale, formatMessage, t } = useLanguage();
   const [tab, setTab] = useState<"parameters" | "evidence">("parameters");
   const [draft, setDraft] = useState(() => parameterDraft(component.parameters));
+  const [focusedField, setFocusedField] = useState<Exclude<ParameterKey, "material"> | null>(null);
   const [evidenceField, setEvidenceField] = useState<ParameterKey>("length");
   const [evidenceDrafts, setEvidenceDrafts] = useState(() => allEvidenceDrafts(task, component.id));
   const [evidenceError, setEvidenceError] = useState("");
@@ -78,6 +81,7 @@ export function TaskInspector({ session, component, task, blocked, onTaskChange,
   }, [component.id, session.revision]);
 
   const validation = useMemo(() => parseDraft(draft), [draft]);
+  const incompatible = validation.parsed.success && !validSection(component.kind, component.section, validation.parsed.data);
   const changedKeys = parameterKeys.filter((key) => key === "material" ? draft[key] !== component.parameters[key] : draft[key].trim() === "" || Number(draft[key]) !== component.parameters[key]);
   const parametersDirty = changedKeys.length > 0;
   const dirtyEvidenceKeys = parameterKeys.filter((key) => !sameEvidenceDraft(evidenceDrafts[key], evidenceDraft(getEvidence(task, component.id, key))));
@@ -140,10 +144,14 @@ export function TaskInspector({ session, component, task, blocked, onTaskChange,
     const definition = fields.find((item) => item.key === key)!;
     const id = `ti-${component.id}-${key}`;
     const itemEvidence = getEvidence(task, component.id, key);
+    const rawValue = draft[key];
+    const formattedValue = formatParamValue(key, rawValue);
+    const isFocused = focusedField === key;
+    const shownValue = isFocused ? rawValue : formattedValue;
     return <div className="ti-field" key={key}>
       <label htmlFor={id}>{t(definition.label)}</label>
       <div className={`ti-input-wrap${validation.errors[key] ? " ti-invalid" : ""}`}>
-        <input id={id} data-parameter={key} type="number" inputMode="decimal" step="any" min={definition.min} max={definition.max} value={draft[key]} disabled={blocked} onChange={(event) => updateDraft(key, event.target.value)} aria-invalid={!!validation.errors[key]} aria-describedby={validation.errors[key] ? `${id}-error` : undefined} />
+        <input id={id} data-parameter={key} type="number" inputMode="decimal" step="any" min={definition.min} max={definition.max} value={shownValue} title={!isFocused && shownValue !== rawValue ? rawValue : undefined} disabled={blocked} onFocus={() => setFocusedField(key)} onBlur={() => setFocusedField((curr) => curr === key ? null : curr)} onChange={(event) => updateDraft(key, event.target.value)} aria-invalid={!!validation.errors[key]} aria-describedby={validation.errors[key] ? `${id}-error` : undefined} />
         <span>{definition.unit}</span>
       </div>
       {validation.errors[key] && <p className="ti-field-error" id={`${id}-error`}>{validation.errors[key]}</p>}
@@ -153,19 +161,41 @@ export function TaskInspector({ session, component, task, blocked, onTaskChange,
     </div>;
   };
 
+  const fullName = t(component.name);
+  const titleName = stripTrailingId(fullName, component.id);
+
   return <aside className="ti-inspector" aria-label={t("构件参数与来源依据")}>
     <header className="ti-header">
-      <div className="ti-object-icon"><Box size={21} strokeWidth={1.6} /></div>
-      <div className="ti-object-title"><span className="ti-eyebrow">{t("构件检查器 ")}<span>{component.id}</span></span><h2>{t(component.name)}</h2></div>
-      <span className="ti-revision">v{session.revision}</span>
+      <div className="ti-object-icon"><Box size={20} strokeWidth={1.6} /></div>
+      <div className="ti-object-title">
+        <div className="ti-object-meta">
+          <span className="ti-eyebrow">{t("构件检查器")}</span>
+          <div className="ti-header-actions">
+            <span className="ti-revision">v{session.revision}</span>
+            {onCollapse && (
+              <button
+                type="button"
+                className="ti-collapse-btn"
+                onClick={onCollapse}
+                title={locale === "en" ? "Collapse inspector (I)" : "收起检查器 (I)"}
+                aria-label={locale === "en" ? "Collapse inspector" : "收起检查器"}
+              >
+                <PanelRightClose size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+        <h2 title={fullName}>{titleName}</h2>
+        <div className="ti-id-row"><code className="ti-id-badge" title={component.id}>{component.id}</code></div>
+      </div>
     </header>
     <div className="ti-tabs" role="tablist" aria-label={t("构件信息")}>
       <button type="button" role="tab" id="ti-tab-parameters" aria-controls="ti-panel-parameters" aria-selected={tab === "parameters"} className={tab === "parameters" ? "ti-active" : ""} onClick={() => setTab("parameters")}>{t("参数")}{parametersDirty && <i className="ti-dirty-dot" />}</button>
       <button type="button" role="tab" id="ti-tab-evidence" aria-controls="ti-panel-evidence" aria-selected={tab === "evidence"} className={tab === "evidence" ? "ti-active" : ""} onClick={() => setTab("evidence")}>{t("来源依据 ")}<span>{evidenceCount}/{parameterKeys.length}</span>{dirtyEvidenceKeys.length > 0 && <i className="ti-dirty-dot" />}</button>
     </div>
     {tab === "parameters" ? <div className="ti-scroll" role="tabpanel" id="ti-panel-parameters" aria-labelledby="ti-tab-parameters">
-      {blocked && <p className="ti-inline-notice"><Info size={15} />{t("当前阶段暂不可修改，请暂停任务后编辑。")}</p>}
-      <form className="ti-parameter-form" onSubmit={(event) => { event.preventDefault(); if (!blocked && parametersDirty && validation.parsed.success && !dirtyEvidenceKeys.length) onApply(validation.parsed.data); }}>
+      {blocked && <p className="ti-inline-notice"><Info size={15} />{locale === "en" ? "Finish the assistant request or review its preview before editing." : "请先完成助手请求，或应用、放弃修改预览。"}</p>}
+      <form className="ti-parameter-form" onSubmit={(event) => { event.preventDefault(); if (!blocked && !incompatible && parametersDirty && validation.parsed.success && !dirtyEvidenceKeys.length) onApply(validation.parsed.data); }}>
         <section className="ti-section">
           <div className="ti-section-heading"><h3>{t("几何尺寸")}</h3><span>{t("单位与模型一致")}</span></div>
           <div className="ti-fields">{numericInput("length")}{numericInput("width")}{numericInput("height")}</div>
@@ -193,8 +223,9 @@ export function TaskInspector({ session, component, task, blocked, onTaskChange,
           {changedKeys.map((key) => <div className="ti-change" key={key}><span>{t(keyLabel(key))}</span><div><s>{t(displayValue(key, component.parameters[key]))}</s><ArrowRight size={12} /><b>{t(displayValue(key, draft[key] || "未填写"))}</b>{keyUnit(key) !== "—" && <small>{keyUnit(key)}</small>}</div></div>)}
           <p className="ti-helper">{t("应用后生成新版本；已有分析结果需重新核对。")}</p>
         </section>}
+        {incompatible && <p className="ti-field-error" role="alert">{locale === "en" ? "The new dimensions leave no space between the section plates. Check width and height." : "新尺寸与截面板厚冲突，请核对宽度和高度。"}</p>}
         <div className="ti-apply-actions">
-          <button type="submit" className="ti-button ti-primary" disabled={blocked || !parametersDirty || !validation.parsed.success || !!dirtyEvidenceKeys.length}><Check size={15} />{t("应用修改")}</button>
+          <button type="submit" className="ti-button ti-primary" disabled={blocked || incompatible || !parametersDirty || !validation.parsed.success || !!dirtyEvidenceKeys.length}><Check size={15} />{t("应用修改")}</button>
           <button type="button" className="ti-button ti-secondary" disabled={!parametersDirty} onClick={() => setDraft(parameterDraft(component.parameters))}>{t("放弃")}</button>
         </div>
         {!!dirtyEvidenceKeys.length && parametersDirty && <p className="ti-draft-reminder">{t("来源依据中还有 ")}{dirtyEvidenceKeys.length} {t(" 项未保存的编辑，请先保存或放弃，再应用参数。")}</p>}
@@ -202,7 +233,7 @@ export function TaskInspector({ session, component, task, blocked, onTaskChange,
       <section className={`ti-material-check${component.materialConfirmed ? " ti-is-confirmed" : ""}`}>
         <div className="ti-review-title">{component.materialConfirmed ? <CheckCircle2 size={17} /> : <ShieldCheck size={17} />}<h3>{component.materialConfirmed ? t("当前材料已核对") : t("核对当前材料输入")}</h3></div>
         <p className="ti-review-material">{t(materialNames[component.parameters.material])}</p>
-        <div className="ti-material-values"><span>E <b>{component.parameters.elasticModulus}</b> MPa</span><span>ρ <b>{component.parameters.density}</b> kg/m³</span><span>ν <b>{component.parameters.poisson}</b></span></div>
+        <div className="ti-material-values"><span>E <b>{formatParamValue("elasticModulus", component.parameters.elasticModulus)}</b> MPa</span><span>ρ <b>{formatParamValue("density", component.parameters.density)}</b> kg/m³</span><span>ν <b>{formatParamValue("poisson", component.parameters.poisson)}</b></span></div>
         {!component.materialConfirmed && <>
           <label className="ti-check-label"><input type="checkbox" checked={materialChecked} disabled={blocked || parametersDirty} onChange={(event) => setMaterialChecked(event.target.checked)} /><span>{t("已对照资料核对上述材料和三个物理参数")}</span></label>
           <button type="button" className="ti-button ti-review-button" disabled={blocked || parametersDirty || !materialChecked} onClick={() => { if (!blocked && !parametersDirty && materialChecked) { onConfirmMaterial(); setMaterialChecked(false); } }}><Check size={14} />{t("确认当前材料输入")}</button>

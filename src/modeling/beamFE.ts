@@ -10,7 +10,9 @@ export {
   type BeamCase,
   type BeamResult,
 } from "./beamResultSchema";
-import { beamCaseSchema, type BeamCase } from "./beamResultSchema";
+import { ambiguousGirderSpan, beamCaseSchema, type BeamCase } from "./beamResultSchema";
+export { ambiguousGirderSpan } from "./beamResultSchema";
+
 export function solveBeam(input: {
   length: number;
   width: number;
@@ -150,6 +152,8 @@ export function beamReport(
   if (!part || !["girder", "deck"].includes(part.kind))
     throw new Error("请选择矩形等效梁可用的主梁或桥面构件。");
   if (session.status !== "completed") throw new Error("请先完成模型装配。");
+  if (ambiguousGirderSpan(part))
+    throw new Error("无法确认构件具有沿 X 轴的纵向跨度。请核对梁轴向或使用 Abaqus 分析。");
   if (!part.materialConfirmed)
     throw new Error("请先在构件参数中确认材料来源。");
   const p = part.parameters;
@@ -175,7 +179,7 @@ export function beamReport(
       beam: { ...result, case: config },
       findings: [
         {
-          id: "beam-" + part.id,
+          id: ("beam-" + part.id).slice(0, 80),
           componentId: part.id,
           title: part.name + " · 最大竖向位移",
           metric: "displacement",

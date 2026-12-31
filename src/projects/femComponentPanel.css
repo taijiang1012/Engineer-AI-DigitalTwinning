@@ -1,0 +1,270 @@
+.fcomp-panel {
+  --fc-bg: #ffffff;
+  --fc-surface: #f7f9fc;
+  --fc-line: rgba(100, 116, 139, 0.28);
+  --fc-text: #17202a;
+  --fc-muted: #526176;
+  --fc-accent: #2563eb;
+  --fc-ok-text: #15803d;
+  --fc-bad-text: #b91c1c;
+  --fc-warn-bg: rgba(217, 119, 6, 0.1);
+  --fc-err-bg: rgba(220, 38, 38, 0.1);
+  --fc-ok-bg: rgba(22, 163, 74, 0.1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--fc-line);
+  border-radius: 10px;
+  background: var(--fc-bg);
+  color: var(--fc-text);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="dark"] .fcomp-panel,
+[data-theme="dark"] .fcomp-panel {
+  --fc-bg: #161b22;
+  --fc-surface: #1e252e;
+  --fc-line: rgba(148, 163, 184, 0.26);
+  --fc-text: #e6edf3;
+  --fc-muted: #9aa7b8;
+  --fc-accent: #3b82f6;
+  --fc-ok-text: #4ade80;
+  --fc-bad-text: #f87171;
+  --fc-warn-bg: rgba(217, 119, 6, 0.18);
+  --fc-err-bg: rgba(220, 38, 38, 0.18);
+  --fc-ok-bg: rgba(22, 163, 74, 0.18);
+}
+
+.fcomp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.fcomp-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.fcomp-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--fc-muted);
+}
+
+.fcomp-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.fcomp-meta-card {
+  padding: 8px 10px;
+  border: 1px solid var(--fc-line);
+  border-radius: 8px;
+  background: var(--fc-surface);
+  min-width: 0;
+}
+
+.fcomp-meta-label {
+  font-size: 0.72rem;
+  color: var(--fc-muted);
+}
+
+.fcomp-meta-value {
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.fcomp-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fc-line);
+  border-radius: 8px;
+  background: var(--fc-surface);
+  min-width: 0;
+}
+
+.fcomp-section h4 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.fcomp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fcomp-field {
+  display: grid;
+  gap: 4px;
+  min-width: 110px;
+  flex: 1 1 120px;
+}
+
+.fcomp-field label {
+  font-size: 0.75rem;
+  color: var(--fc-muted);
+}
+
+.fcomp-input,
+.fcomp-select,
+.fcomp-textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--fc-line);
+  border-radius: 6px;
+  background: var(--fc-bg);
+  color: var(--fc-text);
+  font-size: 0.82rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.fcomp-textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+
+.fcomp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--fc-line);
+  border-radius: 6px;
+  background: var(--fc-bg);
+  color: var(--fc-text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fcomp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fcomp-btn.is-primary {
+  background: var(--fc-accent);
+  border-color: var(--fc-accent);
+  color: #ffffff;
+}
+
+.fcomp-btn.is-danger {
+  border-color: var(--fc-bad-text);
+  color: var(--fc-bad-text);
+}
+
+.fcomp-banner {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  border: 1px solid var(--fc-line);
+  overflow-wrap: anywhere;
+}
+
+.fcomp-banner.is-warn {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: var(--fc-warn-bg);
+}
+
+.fcomp-banner.is-error {
+  border-color: rgba(220, 38, 38, 0.55);
+  background: var(--fc-err-bg);
+}
+
+.fcomp-banner.is-ok {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: var(--fc-ok-bg);
+}
+
+.fcomp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fcomp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  border: 1px solid var(--fc-line);
+  background: var(--fc-bg);
+}
+
+.fcomp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.fcomp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.fcomp-table th,
+.fcomp-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--fc-line);
+  vertical-align: top;
+}
+
+.fcomp-qa-item {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--fc-line);
+  background: var(--fc-bg);
+  font-size: 0.8rem;
+}
+
+.fcomp-cite {
+  font-size: 0.74rem;
+  color: var(--fc-muted);
+}
+
+.fcomp-proof-ok {
+  color: var(--fc-ok-text);
+  font-weight: 600;
+}
+
+.fcomp-proof-bad {
+  color: var(--fc-bad-text);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .fcomp-panel {
+    padding: 10px;
+  }
+  .fcomp-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fcomp-version { width: auto; max-width: 100%; display: inline-block; }

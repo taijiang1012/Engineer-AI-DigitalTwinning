@@ -1,0 +1,283 @@
+.fsa-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--fp-line);
+  border-radius: 10px;
+  background: var(--fp-card);
+  color: var(--fp-text);
+  min-width: 0;
+}
+
+.fsa-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.fsa-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.fsa-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--fp-muted);
+}
+
+.fsa-meta code {
+  font-family: var(--fp-mono);
+  font-size: 0.75rem;
+  color: var(--fp-text);
+}
+
+.fsa-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card-open);
+}
+
+.fsa-banner.is-ok {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fsa-banner.is-warn {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fsa-banner.is-err {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+.fsa-evidence-list {
+  display: grid;
+  gap: 10px;
+}
+
+.fsa-ev-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--fp-card-open);
+}
+
+.fsa-ev-card.is-ai {
+  border-color: var(--fp-warn-line);
+}
+
+.fsa-ev-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.fsa-qid {
+  font-family: var(--fp-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--fp-info-bg);
+  color: var(--fp-info);
+  border: 1px solid var(--fp-info-line);
+}
+
+.fsa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.fsa-badge.is-engineer {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fsa-badge.is-ai {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fsa-badge.is-unchanged {
+  color: var(--fp-muted);
+  background: var(--fp-card);
+  border-color: var(--fp-line);
+}
+
+.fsa-badge.is-changed {
+  color: var(--fp-info);
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+}
+
+.fsa-time {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--fp-muted);
+  font-family: var(--fp-mono);
+}
+
+.fsa-qtext {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.fsa-answer {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--fp-body);
+}
+
+.fsa-diff {
+  display: grid;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--fp-card);
+  border: 1px solid var(--fp-line);
+  font-size: 0.76rem;
+  font-family: var(--fp-mono);
+}
+
+.fsa-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.fsa-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--fp-warn);
+  cursor: pointer;
+}
+
+.fsa-signoff-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card-open);
+}
+
+.fsa-signoff-box label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fsa-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-family: inherit;
+  font-size: 0.83rem;
+  resize: vertical;
+}
+
+.fsa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fsa-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--fp-line-strong);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fsa-btn:hover:not(:disabled) {
+  border-color: var(--fp-text);
+}
+
+.fsa-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fsa-btn.is-approve {
+  background: var(--fp-gold);
+  border-color: var(--fp-gold-line);
+  color: var(--fp-gold-ink);
+}
+
+.fsa-btn.is-approve:hover:not(:disabled) {
+  background: var(--fp-gold-hover);
+}
+
+.fsa-btn.is-deliver {
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+  color: var(--fp-ok);
+}
+
+.fsa-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fp-muted);
+  padding: 4px 8px;
+}
+
+.fsa-delivery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card-open);
+  font-size: 0.8rem;
+}
+
+.fsa-delivery-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--fp-body);
+}

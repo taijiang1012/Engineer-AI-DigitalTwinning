@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import {solveBeam,beamReport} from '../src/modeling/beamFE';
-import {initialSession,transition,sessionKey} from '../src/modeling/engine';
-import {modelFingerprint,reportFreshness} from '../src/modeling/analysis';
+import {ambiguousGirderSpan,solveBeam,beamReport} from '../src/modeling/beamFE';
+import {restoreSession,transition,sessionKey} from '../src/modeling/engine';
+import {staticBeamInput} from '../src/projects/beamDemo';
+import {reportFreshness} from '../src/modeling/analysis';
 import {compatibleFindings} from '../src/modeling/ResultComparison';
 import {createProject,findProject,publishProject,publishedBridges,publicationIssue,sampleProjectInput} from '../src/projects/store';
 const L=12,b=.4,h=.8,E=30000,q=10,I=b*h**3/12;
@@ -36,6 +37,22 @@ const part=session.components.find((c:any)=>c.kind==='girder')!;
 const config={componentId:part.id,load:10,support:'pinned' as const,elements:20};
 assert.throws(()=>beamReport(session,config),/材料/);
 session=transition(session,{type:'confirm_material',id:part.id});
+// CP02 M4-1 is a floor beam spanning 5.08 m across Z. Its 0.1524 m
+// X dimension is a flange width. M3-1 is the longitudinal girder.
+const crossBeam = {...part, id:"M4-1", materialConfirmed:true, parameters:{...part.parameters,length:0.1524,width:5.08,height:0.44958}};
+const longitudinal = {...part, id:"M3-1", materialConfirmed:true, parameters:{...part.parameters,length:25.4,width:0.228346,height:0.60706}};
+const cp02 = {...session,components:[crossBeam,longitudinal]};
+assert.ok(ambiguousGirderSpan(crossBeam));
+assert.throws(()=>beamReport(cp02,{...config,componentId:crossBeam.id}),/纵向跨度/);
+assert.ok(!ambiguousGirderSpan(longitudinal));
+const validLongitudinal = beamReport(cp02,{...config,componentId:longitudinal.id});
+assert.equal(validLongitudinal.analysis!.beam!.length,25.4);
+assert.equal(reportFreshness(validLongitudinal,cp02).state,"current");
+const legacyCrossBeam = structuredClone(validLongitudinal);
+const oldCase = {...config,componentId:crossBeam.id};
+legacyCrossBeam.analysis!.beam! = {...solveBeam({...oldCase,...crossBeam.parameters,E:crossBeam.parameters.elasticModulus}),case:oldCase};
+legacyCrossBeam.analysis!.findings[0].componentId = crossBeam.id;
+assert.equal(reportFreshness(legacyCrossBeam,cp02).state,"unverified","Reject a same-snapshot legacy transverse solve");
 const before=beamReport(session,config);assert.equal(reportFreshness(before,session).state,'current');
 const changed=transition(session,{type:'apply',id:part.id,parameters:{...part.parameters,height:part.parameters.height*1.2},source:'人工参数编辑'});
 assert.equal(reportFreshness(before,changed).state,'stale');
@@ -53,4 +70,29 @@ const newer=transition(changed,{type:'apply',id:part.id,parameters:{...changed.c
 localStorage.setItem(sessionKey(project.id),JSON.stringify(newer));
 assert.equal(publishedBridges().length,0,'Edits require republishing after new analysis');
 assert.throws(()=>createProject({components:[part,part]},'dup','x'));
+const raw = {span: L, width: b, depth: h, elasticModulus: E * 1e6, density: 2500, poisson: .2};
+assert.equal(staticBeamInput(raw, ""), null);
+assert.equal(staticBeamInput({...raw, span: undefined}, "C40 concrete"), null);
+assert.equal(staticBeamInput({...raw, elasticModulus: E}, "C40 concrete"), null);
+const input = staticBeamInput(raw, "C40 concrete")!;
+assert.equal(input.components[0].parameters.elasticModulus, E);
+const custom = createProject({
+  ...input, components: [{...input.components[0], id: 'USERG1', materialConfirmed: true}],
+}, "Custom beam", "manual", ["Verify the support type."]);
+const imported = restoreSession(localStorage.getItem(sessionKey(custom.id)), custom.bridge, custom.inputs);
+assert.equal(imported.components.length, 1);
+assert.equal(imported.selected, "USERG1");
+assert.equal(imported.components[0].materialConfirmed, false);
+assert.equal(restoreSession("broken", custom.bridge, custom.inputs).selected, "USERG1");
+assert.equal(restoreSession(JSON.stringify(session), custom.bridge, custom.inputs).selected, "USERG1");
+assert.equal(compatibleFindings({...before, status: "failed"}, after).length, 0);
+const otherSupport = structuredClone(before);
+otherSupport.analysis!.beam!.case.support = "fixed";
+assert.equal(compatibleFindings(otherSupport, after).length, 0);
+const ambiguous = structuredClone(before);
+ambiguous.analysis!.findings.push({...ambiguous.analysis!.findings[0], id: "another"});
+assert.equal(compatibleFindings(ambiguous, after).length, 0);
+const noDisplacement = structuredClone(before);
+noDisplacement.analysis!.findings[0].actual = null;
+assert.ok(publicationIssue(session, noDisplacement));
 console.log('PASS: beam FE displacement/stress vs analytical solutions, force balance, stiffness scaling, JSON project import, material checks, stale results, same-case comparison, opt-in map publication and invalidation after edits.');

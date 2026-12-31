@@ -11,10 +11,13 @@ from zipfile import ZIP_DEFLATED, ZipFile
 here = Path(__file__).resolve().parent
 assets = here.parents[1] / "public/abaqus"
 files = [here / "install.py", assets / "smartbridge_connector.py"]
+kit = [p for p in sorted((assets / "solve-kit").iterdir()) if p.is_file()]
 payload = io.BytesIO()
 with ZipFile(payload, "w", ZIP_DEFLATED) as archive:
     for path in files:
         archive.write(path, path.name)
+    for path in kit:
+        archive.write(path, "solve-kit/" + path.name)
 # PowerShell reads the embedded archive from this file, avoiding command-length limits.
 launcher = r"""@echo off
 setlocal
@@ -32,6 +35,9 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run(["osacompile", "-o", app, here / "launch.applescript"], check=True)
     for path in files:
         shutil.copy2(path, app / "Contents/Resources")
+    (app / "Contents/Resources/solve-kit").mkdir()
+    for path in kit:
+        shutil.copy2(path, app / "Contents/Resources/solve-kit")
     subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
     subprocess.run(["hdiutil", "create", "-ov", "-quiet", "-volname", "Engineer-AI-DigitalTwinning",
                     "-srcfolder", folder, "-format", "UDZO", assets / "Enable-Modeling.dmg"], check=True)

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   fields,
   parameterSchema,
+  type ModelComponent,
   type ModelSession,
   type Parameters,
 } from "../modeling/engine";
@@ -9,6 +10,7 @@ import {
   modelFingerprint,
   reportFreshness,
   reportSchema,
+  resolveFinding,
   type AnalysisReport,
 } from "../modeling/analysis";
 
@@ -40,13 +42,25 @@ const decisionSchema = z.object({
   at: z.iso.datetime(),
   note: z.string(),
 });
+// A model-check item the engineer confirmed, bound to what was checked. It stays valid while
+// the fingerprint matches and re-opens once a change that affects that check alters it.
+const checkConfirmationSchema = z.object({
+  checkId: z.string().min(1),
+  componentId: z.string().min(1),
+  fingerprint: z.string().min(1),
+  at: z.iso.datetime(),
+  source: z.string().max(500),
+});
 const stateSchema = z.object({
   schema: z.literal(1),
   projectId: z.string().min(1),
   purpose: z.string(),
   evidence: z.array(evidenceSchema),
   decisions: z.array(decisionSchema),
+  reviewAnswers: z.array(z.string().max(500)).optional(),
+  checkConfirmations: z.array(checkConfirmationSchema).optional(),
 });
+export type CheckConfirmation = z.infer<typeof checkConfirmationSchema>;
 
 export type EvidenceRecord = z.infer<typeof evidenceSchema>;
 /** A browser user's acknowledgement, not a certified engineering identity. */
@@ -60,6 +74,39 @@ export type CheckItem = {
   componentId?: string;
   field?: keyof Parameters;
 };
+
+/** The material check of one part ("材料来源待核对"): its id and the values it covers. */
+export const materialCheckId = (componentId: string) => "material:" + componentId;
+export function materialFingerprint(c: Pick<ModelComponent, "id" | "kind" | "parameters">): string {
+  const { material, elasticModulus, density, poisson } = c.parameters;
+  return canonical({ id: c.id, kind: c.kind, material, elasticModulus, density, poisson });
+}
+/** Confirmations the session's current values still satisfy, by component id. */
+export function currentConfirmations(records: CheckConfirmation[] | undefined, components: ModelComponent[]): Map<string, CheckConfirmation> {
+  const byId = new Map(components.map((c) => [c.id, c]));
+  const valid = new Map<string, CheckConfirmation>();
+  for (const record of records ?? []) {
+    const c = byId.get(record.componentId);
+    if (c && record.checkId === materialCheckId(c.id) && record.fingerprint === materialFingerprint(c)) valid.set(c.id, record);
+  }
+  return valid;
+}
+/** Marks parts confirmed when a stored confirmation matches their current values (e.g. a model reset to its import). */
+export function applyConfirmations(session: ModelSession, records: CheckConfirmation[] | undefined): ModelSession {
+  const valid = currentConfirmations(records, session.components);
+  if (!session.components.some((c) => !c.materialConfirmed && valid.has(c.id))) return session;
+  return { ...session, components: session.components.map((c) => !c.materialConfirmed && valid.has(c.id) ? { ...c, materialConfirmed: true } : c) };
+}
+/** Mirrors the session's confirmed material checks into the task record; returns the same state when nothing changed. */
+export function syncConfirmations(state: TaskState, session: ModelSession, source = "工程师核对材料及材料参数"): TaskState {
+  const before = state.checkConfirmations ?? [];
+  const valid = currentConfirmations(before, session.components);
+  const at = new Date().toISOString();
+  const next = session.components.filter((c) => c.materialConfirmed).map((c) => valid.get(c.id)
+    ?? { checkId: materialCheckId(c.id), componentId: c.id, fingerprint: materialFingerprint(c), at, source });
+  if (next.length === before.length && next.every((r, i) => r === before[i])) return state;
+  return { ...state, checkConfirmations: next };
+}
 
 export function taskKey(id: string): string {
   return "smartbridge.task.v1." + id;
@@ -144,11 +191,11 @@ export function assessModel(session: ModelSession): CheckItem[] {
         });
       });
     }
-    if (![component.x, component.z].every(Number.isFinite)) {
+    if (![component.x, component.y ?? 0, component.z].every(Number.isFinite)) {
       checks.push({
         id: prefix + "-position",
         title: "构件坐标无效",
-        detail: "构件 X、Z 坐标需要有效有限数值；此项仅检查数值格式。",
+        detail: "构件坐标需要有效有限数值；此项仅检查数值格式。",
         status: "error",
         componentId,
       });
@@ -172,12 +219,12 @@ export function assessModel(session: ModelSession): CheckItem[] {
         field: "material",
       });
     }
-    const abaqusId = componentId.toLowerCase();
-    if (!/^[a-z][a-z0-9]{0,15}$/.test(abaqusId) || abaqusIds.has(abaqusId)) {
+    const abaqusId = componentId.toLowerCase().replaceAll("-", "_");
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,15}$/.test(componentId) || abaqusIds.has(abaqusId)) {
       checks.push({
         id: prefix + "-abaqus-id",
         title: "编号与当前 Abaqus 运行器不兼容",
-        detail: "本地运行器要求编号以字母开头、仅含字母或数字、最多 16 位，且忽略大小写后仍唯一。浏览器查看与梁分析可继续使用原编号。",
+        detail: "本地运行器支持以英文字母开头的字母、数字、连字符和下划线，最多 16 位。转换为小写并将连字符替换成下划线后，编号必须唯一。",
         status: "warning",
         componentId,
       });
@@ -221,18 +268,19 @@ function canonical(value: unknown): string {
 function contextSignature(state: TaskState): string {
   return canonical({
     purpose: state.purpose,
+    reviewAnswers: state.reviewAnswers,
     // Evidence list order is presentation state, not an engineering change.
     evidence: state.evidence.map((record) => canonical(record)).sort(),
   });
 }
 
-function usableResults(session: ModelSession, report?: AnalysisReport): boolean {
+export function usableResults(session: ModelSession, report?: AnalysisReport): boolean {
   if (!report || !reportSchema.safeParse(report).success) return false;
   return session.status === "completed"
     && report.status === "completed"
     && !!report.analysis
     && report.analysis.source !== "demonstration"
-    && report.analysis.findings.some((finding) => finding.actual !== null)
+    && report.analysis.findings.some((finding) => finding.actual !== null && resolveFinding(finding, session).component)
     && reportFreshness(report, session).state === "current";
 }
 
@@ -260,6 +308,8 @@ export function addDecision(
   if (valid.projectId !== session.bridgeId) throw new Error("此任务与当前模型不对应。");
   if (session.status !== "completed") throw new Error("请先完成模型参数检查与装配，再记录确认。");
   if (assessModel(session).some((item) => item.status === "error")) throw new Error("请先修复模型检查中的错误，再记录确认。");
+  if (!note.trim()) throw new Error("请填写核对或查阅意见。");
+  if (kind === "results" && !isDecisionCurrent(valid, session, "model")) throw new Error("请先核对当前模型。");
   if (kind === "results" && !usableResults(session, report)) throw new Error("请先完成与当前模型一致的真实分析，并提供有效结果；演示数据不能用于结果确认。");
   const decision: TaskDecision = {
     id: crypto.randomUUID(),

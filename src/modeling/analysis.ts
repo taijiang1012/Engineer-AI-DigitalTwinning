@@ -1,4 +1,4 @@
-import {beamResultSchema} from "./beamResultSchema";
+import {ambiguousGirderSpan, beamResultSchema} from "./beamResultSchema";
 import { z } from "zod";
 import type { ModelComponent, ModelSession } from "./engine";
 
@@ -51,7 +51,11 @@ export const reportSchema = z.object({
       (findings) => new Set(findings.map((finding) => finding.id)).size === findings.length,
       { message: "Finding IDs must be unique" },
     ),
-  }).optional(),
+  }).refine((analysis) => {
+    if (analysis.source !== "browser-beam-fe") return !analysis.beam;
+    return !!analysis.beam && analysis.findings.length === 1
+      && analysis.findings[0].componentId === analysis.beam.case.componentId;
+  }, { message: "Beam results require a matching load case and component" }).optional(),
 });
 export type AnalysisReport = z.infer<typeof reportSchema>;
 
@@ -67,7 +71,11 @@ export function modelFingerprint(session: ModelSession): string {
       kind: c.kind,
       stage: c.stage,
       x: c.x,
+      y: c.y,
       z: c.z,
+      section: c.section,
+      path: c.path,
+      memberAxis: c.memberAxis,
       parameters: {
         length: c.parameters.length,
         width: c.parameters.width,
@@ -114,6 +122,16 @@ export function reportFreshness(report: AnalysisReport, session: ModelSession): 
     return { state: "unverified", reason: "旧版报告缺少模型快照，无法确认部件对应关系。请重新导出并计算。" };
   if (report.modelFingerprint !== modelFingerprint(session))
     return { state: "stale", reason: "模型快照已变化，需要重新计算；版本号相同也不能沿用此结果。" };
+  const beam = report.analysis?.beam;
+  if (beam) {
+    const part = session.components.find(c => c.id === beam.case.componentId);
+    if (part && ambiguousGirderSpan(part))
+      return { state: "unverified", reason: "无法确认旧报告采用的纵向跨度与构件轴向相符。请核对梁轴向后重新分析。" };
+    if (!part || !["girder", "deck"].includes(part.kind)
+      || part.parameters.length !== beam.length || part.parameters.width !== beam.width
+      || part.parameters.height !== beam.height || part.parameters.elasticModulus !== beam.E)
+      return { state: "stale", reason: "模型快照已变化，需要重新计算；版本号相同也不能沿用此结果。" };
+  }
   return { state: "current", reason: "报告与当前模型版本及快照一致。" };
 }
 
@@ -170,6 +188,7 @@ export function buildAnalysisContext(report: AnalysisReport, finding: AnalysisFi
       id: component.id,
       name: component.name,
       kind: component.kind,
+      section: component.section,
       parameters: { ...component.parameters },
       parameterUnits: {
         length: "m", width: "m", height: "m", offsetX: "mm", offsetZ: "mm",

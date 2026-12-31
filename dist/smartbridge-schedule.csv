@@ -1,0 +1,10 @@
+id,kind,name,x_m,y_m,z_m,length_m,width_m,height_m,material,elasticModulus_MPa,density_kg/m3,poisson,source,section,web_m,top_m,bottom_m,plate_m
+D1,deck,Deck west,-9,7.6,0,18,8,0.4,C40 concrete,32500,2500,0.2,Example,,,,,
+D2,deck,Deck east,9,7.6,0,18,8,0.4,C40 concrete,32500,2500,0.2,Example,,,,,
+G1,girder,North girder,0,6.8,-2.6,36,0.65,1.2,Structural steel,200000,7850,0.3,Example,i,0.025,0.045,0.045,
+G2,girder,South girder,0,6.8,2.6,36,0.65,1.2,Structural steel,200000,7850,0.3,Example,i,0.025,0.045,0.045,
+B1,bearing,North bearing,0,6.1,-2.6,0.8,0.7,0.2,Structural steel,200000,7850,0.3,Example,bearing,,,,0.035
+B2,bearing,South bearing,0,6.1,2.6,0.8,0.7,0.2,Structural steel,200000,7850,0.3,Example,bearing,,,,0.035
+,pier,Middle pier,0,3,0,1.5,6.8,6,C40 concrete,32500,2500,0.2,Example,,,,,
+AB1,abutment,West abutment,-17,3.1,0,2,8,6.2,C40 concrete,32500,2500,0.2,Example,,,,,
+AB2,abutment,East abutment,17,3.1,0,2,8,6.2,C40 concrete,32500,2500,0.2,Example,,,,,

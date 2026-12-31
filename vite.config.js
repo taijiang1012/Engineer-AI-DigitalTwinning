@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { localApi } from "./scripts/local-api.mjs";
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [tailwindcss(), localApi],
   build: {
     chunkSizeWarningLimit: 950,
     rollupOptions: {
@@ -17,5 +18,5 @@ export default defineConfig({
       },
     },
   },
-  server: { host: "0.0.0.0", port: 4174 },
+  server: { port: 4174 },
 });

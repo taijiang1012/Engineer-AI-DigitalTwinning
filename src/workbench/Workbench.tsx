@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Boxes, Check, ExternalLink, FolderPlus, Loader2, Play, RefreshCw, Square, TriangleAlert } from "lucide-react";
 import WorkbenchHeader from "../design/WorkbenchHeader";
 import { useLanguage } from "../design/Language";
-import { browserConnector, buildAtLeast, expectedBuild, fem, siteOrigin, storedKey, type FemEnv, type FemTask } from "../setup/connector";
+import { browserConnector, buildAtLeast, expectedBuild, fem, siteOrigin, storedKey, type FemEnv, type FemRunItem, type FemSnapshot, type FemTask } from "../setup/connector";
+import FemControlBar from "../projects/FemControlBar";
 import "./workbench.css";
 
 // The modeling workbench: the fem plugin's own dashboard (Claude Code builds, solves and calibrates the Abaqus model
@@ -38,6 +39,10 @@ export default function Workbench() {
   const [error, setError] = useState("");
   const [pluginPath, setPluginPath] = useState("");
   const [newName, setNewName] = useState("Bridge_" + today());
+  const [runs, setRuns] = useState<FemRunItem[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [runSnapshot, setRunSnapshot] = useState<FemSnapshot | null>(null);
 
   const refresh = useCallback(async () => {
     const info = await browserConnector.info();
@@ -61,8 +66,42 @@ export default function Workbench() {
     setBusy(label); setError("");
     try { await work(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); }
   };
+  const loadActiveMeta = useCallback(async (taskName: string, targetRun?: string | null) => {
+    if (!key || !/^sb-fem-[0-9a-f]{12}$/.test(taskName)) {
+      setRuns([]);
+      setActiveRunId(null);
+      setRunSnapshot(null);
+      return;
+    }
+    try {
+      const [runsRes, snap] = await Promise.all([
+        fem.runs(key, taskName),
+        fem.progress(key, taskName, targetRun ?? undefined),
+      ]);
+      setRuns(runsRes.runs);
+      setActiveRunId(runsRes.activeRun);
+      setRunSnapshot(snap);
+    } catch {
+      // Keep previous state while reconnecting.
+    }
+  }, [key]);
+
+  useEffect(() => {
+    if (!active) {
+      setRuns([]);
+      setActiveRunId(null);
+      setSelectedRunId(null);
+      setRunSnapshot(null);
+      return;
+    }
+    void loadActiveMeta(active.name, selectedRunId);
+    const id = setInterval(() => void loadActiveMeta(active.name, selectedRunId), 4000);
+    return () => clearInterval(id);
+  }, [active, selectedRunId, loadActiveMeta]);
+
   const open = (name: string) => act("open:" + name, async () => {
     const r = await fem.open(key, name);
+    setSelectedRunId(null);
     setActive(r);
     setTasks((await fem.tasks(key)).tasks);
   });
@@ -143,7 +182,19 @@ export default function Workbench() {
                     <b>{t.name}</b>
                     <small>{t.started ? T("已开始", "Started") : T("未开始", "Not started")} · {t.inputs} {T("个资料文件", "input files")}{t.port ? " · " + T("运行中", "running") : ""}</small>
                   </button>
-                  {t.port && <button title={T("关闭这个任务的仪表板（正在进行的一轮会被中断）", "Close this task's dashboard (a turn in progress is interrupted)")} disabled={!!busy} onClick={() => void stop(t.name)}><Square size={13} /></button>}
+                  {t.port && (
+                    <button
+                      title={T("关闭主机进程（不同于停止运行：会直接终止后台服务进程）", "Close host process (different from Stop run: terminates the background server process)")}
+                      disabled={!!busy}
+                      onClick={() => {
+                        if (window.confirm(T("关闭主机进程会直接终止后台服务进程，不同于“停止运行”。确定要关闭吗？", "Closing the host process terminates the background server process, unlike Stop run. Continue?"))) {
+                          void stop(t.name);
+                        }
+                      }}
+                    >
+                      <Square size={13} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -159,6 +210,25 @@ export default function Workbench() {
               <button aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? T("显示任务栏", "Show sidebar") : T("展开视图", "Expand view")}</button>
               <a href={url} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {T("在新窗口打开", "Open in a new window")}</a>
             </div>
+            {/^sb-fem-[0-9a-f]{12}$/.test(active.name) && (
+              <div className="wb2-control-wrap">
+                <FemControlBar
+                  compact
+                  taskName={active.name}
+                  connectorKey={key}
+                  runId={runSnapshot?.runId ?? activeRunId}
+                  runState={runSnapshot?.state}
+                  declaration={runSnapshot?.declaration}
+                  runs={runs}
+                  activeRunId={activeRunId}
+                  selectedRunId={selectedRunId ?? activeRunId}
+                  readOnly={Boolean(selectedRunId && activeRunId && selectedRunId !== activeRunId)}
+                  onSelectRun={(id) => setSelectedRunId(id === activeRunId ? null : id)}
+                  onChanged={() => void loadActiveMeta(active.name, selectedRunId)}
+                  onKillHost={() => stop(active.name)}
+                />
+              </div>
+            )}
             <iframe key={url} src={url} title={active.name} allow="local-network-access; clipboard-write" />
           </> : (
             <div className="wb2-placeholder">

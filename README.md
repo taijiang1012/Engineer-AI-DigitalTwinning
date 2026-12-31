@@ -10,6 +10,35 @@ A human-in-the-loop workspace for building and checking bridge models with AI he
 
 AI tools can now read drawings and suggest structural model parameters, but in engineering a wrong value that nobody notices is worse than no help at all. The question this prototype explores is: **where should a person stay in control when an AI helps build an engineering model, and how do we make that control cheap enough that people actually use it?**
 
+## Build from project files (`#/projects`)
+
+Open **Modeling workspace** for new and saved projects. **Examples** includes the 41-part UIUC teaching model and a nine-part sample. The separate FEM import uses the plugin’s current model sheet and build geometry. It can contain different components, reference spans and unresolved questions. Reimporting creates a separate project. Keep the original INP for detailed connections, boundary conditions and masses.
+
+For local Claude Code drawing intake, use the preview and helper below, authorize browser pairing and check that the Ziluo fem plugin, PyMuPDF and Claude Code are available. The plugin uses the signed-in Claude service. Only supply documents you may share. Set the helper process variable `FEM_PLUGIN` to the plugin directory if detection fails. Use the expandable API key option for one drawing with Gemini, Anthropic or OpenAI. The Gemini programming account in Antigravity does not provide a Gemini API key.
+
+1. Choose **Try 9 parts** to open a synthetic two-span bridge, or use the [example schedule](public/smartbridge-schedule.csv) as a template. The browser reads UTF-8 CSV/TSV, the first sheet of an XLSX, or a SmartBridge JSON with a `components` array. Local review accepts up to 500 components in a file up to 5 MB. Keep drawing IDs in text cells, especially when they start with zeros. Blank IDs get a type prefix and a free number. When comparing the schedule with an AI draft, check these automatic IDs manually even if the drawing contains an identical ID.
+2. For API key review, attach a PDF (up to 10 MB), add notes (TXT/MD or pasted text), or enable AI on the schedule. Submitting sends the drawing, notes and schedule values to the selected provider through `/api/ai/plan`. Notes and serialized table values share a 20,000-character limit. Use a personal API key or an enabled project trial. The offline schedule reader requires neither. The AI draft is limited to 200 components and the provider's output budget.
+3. Check each component's centre in metres (X along the bridge, Y vertical, Z transverse). Enter length, width and height in metres, X/Z offsets in mm, elastic modulus in MPa, density in kg/m³ and dimensionless Poisson ratio. The material choices are C40 concrete, C50 concrete and structural steel. Offsets start at zero. Missing geometry and material fields require input. If the schedule and AI disagree, the schedule stays editable and the discrepancy appears for review.
+4. Approve the values for the initial 3D draft. Unanswered questions stay in the task overview until you record a decision. A note alone never edits a parameter. Amber markers flag components awaiting review. Select a part or its label, choose **Ask AI**, then send an instruction. The offline assistant accepts explicit values such as `Set height to 1.6 m`. Connected assistants must echo the selected ID for edits. Inspect the before/after values and pink outline, then apply or discard. Open **Bridge changes (initial → current)** to jump to each changed component and inspect the fields that differ from the initial model. The list excludes unapplied suggestions and updates after undo in the records tab.
+5. Export editable JSON or download a GLB with metre-scale geometry and named component groups. After edits you can export the original JSON separately. Reopening an exported model through **Open SmartBridge JSON** creates a fresh project with no prior sign-off. Older JSON without vertical centres uses schematic elevations and has no GLB export.
+
+### Detailed sections and bearing alignment
+
+In **Try 9 parts**, select G1 or G2 for an I-girder, or B1 or B2 for a bearing. During schedule review, choose a section and enter plate thicknesses in metres. Missing thicknesses require input. A blank section keeps the original solid envelope. All centres refer to the outer envelope. The section is constant along X.
+
+| Schedule `section` | Kind | Required columns (m) |
+| --- | --- | --- |
+| `box` | girder, single cell | `web_m` per side, `top_m`, `bottom_m` |
+| `t` | girder, centred web | `web_m`, `top_m` |
+| `i` | girder, equal flange widths | `web_m`, `top_m`, `bottom_m` |
+| `bearing` | bearing | `plate_m` per plate |
+
+JSON uses a component field such as `"section":{"type":"i","web":0.025,"top":0.045,"bottom":0.045}`. The bearing core spans 85% of the footprint in each direction for illustration. Select a layered bearing to inspect the nearest overlapping girder or deck above and pier or abutment below. A gap or overlap is measured vertically in the applied model. Verify the actual connection and restraint separately.
+
+The [girder view](outputs/bridge-twin/girder-section.png) and [bearing view](outputs/bridge-twin/bearing-section.png) show synthetic data. Geometry is axis-aligned, with simplified arches and trusses. The viewer and GLB preserve section plates. The rectangular beam analysis does not calculate detailed section stiffness or bearing contact. The original examples below use solid envelopes.
+
+[Example assembly](outputs/bridge-twin/assembly.png) · [Edit preview](outputs/bridge-twin/edit-preview.png) · [Model JSON](outputs/bridge-twin/example-v0.json) · [Model GLB](outputs/bridge-twin/example-v0.glb)
+
 ## AI Co-Build (`#/cobuild`)
 
 Generative modeling tools are usually a black box: you get a finished model and can only correct it in text. The co-build page makes the AI build the model **in front of the engineer, one tool call at a time**:
@@ -45,6 +74,16 @@ Brings the **fem plugin** (`taijiang1012/Engineer-AI-DigitalTwinning002`, forked
 ![Modeling workbench with a task's fem dashboard](docs/screenshots/workbench.png)
 
 The page checks the plugin, Claude Code, PyMuPDF, Bash and Abaqus, and says how to fix what is missing. The plugin folder is set from the page and confirmed in a dialog on the computer. The plugin's dashboard refuses requests that other web sites make (see `serve.refusal` in the plugin).
+
+## From drawings to a calibrated model (`#/projects`)
+
+A task runs in stages and stops three times for the engineer: **Stop A** (is the model right?), **Stop B** (which measured modes, what tolerance, which parameters may change) and **Stop C** (accept, repair or add information). Measured data stays closed until Stop A is signed, and a changed model needs a new signature.
+
+- **Solving.** On a computer with Abaqus, one click solves the current version, checks its self-weight and imports the results. Without Abaqus the site exports a solve package to run elsewhere and matches the returned results to the exact model file by SHA-256.
+- **Calibration.** Rounds are approved one by one, or once for a bounded number of rounds. The site then changes only the approved parameters inside their registered ranges, solves, compares with the measurement and stops when the plan is met, nothing improves, a bound is reached or the approval runs out. Hold-out modes are never used for the search.
+- **Evidence.** Nine credibility checks, an audit of every model change, versions and a delivery package.
+
+**Status:** prototype. Reading drawings and building the model ran on real bridge drawings. Solving and calibration from the website have so far been tested with a stand-in Abaqus; a complete run on a real bridge is still to be done.
 
 ## Key human–AI design decisions
 
@@ -87,7 +126,7 @@ The deployed Worker requires a D1 binding named `DB` with `drizzle/0000_advisor_
 
 ## What works today
 
-- Import component parameters (JSON) or start from a synthetic example bridge
+- Import a component schedule or use AI to review drawings and structural notes
 - Interactive 3D parametric model with per-component editing, undo and change history
 - Input checks with jump-to-field hints, and per-field source records
 - In-browser Euler–Bernoulli beam analysis (single rectangular beam, linear static) and same-case before/after comparison
@@ -105,12 +144,26 @@ Node.js 20.19+ or 22+.
 
 ```sh
 npm install
-cp .env.example .env.local
+
 npm run dev          # http://localhost:4174
 npm run check        # type checks + state, solver and workflow tests
+npm run check:local-api  # local dev and preview servers with synthetic provider responses
+python3 scripts/check-browser.py --only intake  # running dev server, Playwright and Chrome
 npm run check:abaqus # Abaqus runner, ODB extraction and connector agent tests (Python)
+npm run check:relay
 npm run build        # production build in dist/
+npm run preview      # http://127.0.0.1:4278
+# In separate terminals, when needed
+npm run helper:preview  # paired preview origin only, on 127.0.0.1:8790
+python3 -B scripts/check-browser.py --origin http://127.0.0.1:4278
+python3 -B scripts/check-key-browser.py
+python3 -B scripts/check-fem-browser.py
+python3 -B scripts/check-calibration-browser.py
 ```
+
+Local preview reads server environment variables when starting. To enable a shared Gemini trial, supply both `GEMINI_API_KEY` and `SMARTBRIDGE_TRIAL_CODE` to the server process. Personal keys can be entered directly in the API option. Local relay tests need Node with built-in SQLite and the browser tests need Playwright with Chrome.
+
+After model review, **Results** supports a rectangular single-member beam calculation or an Abaqus file handoff. **Calibration** requires an independently checked INP, measurements and matching sensor map. A project link identifies where to return. It never remaps sensors or submits a solve.
 
 The optional FastAPI event service lives in [`backend/`](backend/README.md).
 

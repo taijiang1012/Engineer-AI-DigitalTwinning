@@ -32,7 +32,7 @@ export default function PublishDialog({
             <h3>{t("已添加到本机地图")}</h3>
             <p>
               {t("仅当前浏览器可见。之后修改模型需要重新分析并再次确认地图记录。")}</p>
-            <Link to="/overview">{t("打开地图查看")}</Link>
+            <Link to={"/overview?bridge=" + encodeURIComponent(bridge.id)}>{t("打开地图查看")}</Link>
           </div>
         ) : (
           <form

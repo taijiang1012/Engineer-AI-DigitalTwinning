@@ -64,8 +64,12 @@ Abaqus 求解和结果提取完成后，本页提供本轮 .inp 和成功保存�
    *DENSITY
    <d1_density>
 
-   参数变量名全部小写，以导出构件编号的小写形式开头。可用字段为 length、
-   width、height、offsetx、offsetz、elasticmodulus、density、poisson、x 和 z。
+   编号以英文字母开头，后续可用英文字母、数字、连字符和下划线，共最多 16 位。
+   参数前缀用小写，连字符替换为下划线，转换后必须唯一。例：H-N1 的宽度为
+   <h_n1_width>，结果映射仍须填写 H-N1。可用字段为 length、width、height、
+   offsetx、offsetz、elasticmodulus、density、poisson、x、z，有高程时还包含 y。
+   主缆折线各点相对构件中心的局部坐标以米计，从 1 开始，例如 <c_n_point1_x>、
+   <c_n_point1_y>。模板需要自行处理中心位置、偏移、截面、单元和约束。
    运行器生成的参数文件统一使用国际单位制：长度和偏移量为米，弹性模量
    为帕，密度为千克每立方米。荷载等其余输入也应使用一致单位，例如牛顿。
    材料名称用于描述，本构属性由数值确定。只有输入文件引用的参数才会影响

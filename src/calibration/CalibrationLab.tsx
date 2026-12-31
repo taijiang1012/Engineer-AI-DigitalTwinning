@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Check, Download, Pause, Play, RefreshCw, FolderOpen, CircleAlert } from "lucide-react";
 import { useLanguage } from "../design/Language";
 import WorkbenchHeader from "../design/WorkbenchHeader";
+import Calibration from "../projects/Calibration";
+import { HelperNotice, useCalibrationOrigin } from "./navigation";
 import { ComparisonCharts } from "../projects/ModeComparison";
 import { measurementSchema, modeLabels, type Measurements } from "../projects/modalCalibration";
 import {
@@ -72,19 +74,42 @@ function describe(code: string, t: Copy) {
 }
 
 export default function CalibrationPage() {
-  const en = useLanguage().locale === "en";
+  const { locale, t } = useLanguage();
+  const en = locale === "en";
+  const { project, fromUnknown, suffix, back } = useCalibrationOrigin();
+  const scope = {
+    key: project ? "standalone:" + project.id : "standalone",
+    name: en ? "Independent modal case" : "独立模态案例",
+  };
   return (
     <div className="it-page">
       <WorkbenchHeader />
       <main className="wb-container">
-        <Link to="/projects">← {en ? "Engineering tasks" : "工程任务"}</Link>
+        <Link className="it-back" to={back}>
+          ← {project ? (en ? "Return to " : "返回") + t(project.name) : en ? "Modeling workspace" : "建模工作台"}
+        </Link>
         <div className="it-bar">
           <h1>{en ? "Modal calibration" : "模态校准"}</h1>
-          <Link className="cb-loop-link" to="/advisor" target="_blank" rel="noopener noreferrer">
+          <Link className="cb-loop-link" to={"/advisor" + suffix} target="_blank" rel="noopener noreferrer">
             {en ? "Provide AI advice from this computer" : "用这台电脑提供 AI 建议"} ↗
           </Link>
         </div>
-        <CalibrationLab scope={{ key: "standalone", name: en ? "Bridge calibration" : "整桥校准" }} />
+        <div className="it it-context">
+          {fromUnknown && <p role="status">{en
+            ? "Source project unavailable in this browser. Showing independent calibration history."
+            : "此浏览器没有来源项目，当前显示独立校准记录。"}</p>}
+          <p className="it-note">{en
+            ? "Calibration uses a separately selected Abaqus INP and sensor mapping. It does not read the 3D model or write results back to it."
+            : "校准使用单独选择的 Abaqus INP 和测点映射，不会读取工作台三维模型或向模型写回结果。"}</p>
+          <details key={scope.key} className="it-box it-offline">
+            <summary>{en ? "Compare measured and computed modes offline" : "离线对比实测与计算振型"}</summary>
+            <p>{en
+              ? "Choose measured.json and modes.json from the same case. Files stay in this tab. No solver or AI connection is required."
+              : "选择同一案例的 measured.json 与 modes.json。文件仅在本标签页中读取，无需连接求解器或 AI。"}</p>
+            <Calibration hidden={false} mappingNote="" onData={() => {}} />
+          </details>
+        </div>
+        <CalibrationLab key={scope.key} scope={scope} />
       </main>
     </div>
   );
@@ -409,7 +434,7 @@ function Review({
                 ? t("选择原 INP 并继续", "Select original INP and resume")
                 : t("恢复并逐轮审核", "Resume with manual review")}
             </button>
-            <Link to="/setup">{t("检查本机助手", "Check setup")}</Link>
+            <Link to="/setup" target="_blank" rel="noopener noreferrer">{t("检查本机助手", "Check setup")}</Link>
             <button disabled={locked} onClick={() => act(stop(s, "cancelled"))}>
               {t("结束迭代", "End iterations")}
             </button>
@@ -438,8 +463,8 @@ function Review({
             <code>{s.input.source}</code>
             <p>
               {t(
-                "每轮以选中的整桥 INP 生成独立副本。工作台的二维模型不会覆盖这个文件。",
-                "Every trial uses a fresh copy of the selected INP. The 2D workbench does not overwrite the deck.",
+                "每轮以选中的整桥 INP 生成独立副本。工作台模型不会覆盖这个文件。",
+                "Every trial uses a fresh copy of the selected INP. The workbench does not overwrite the deck.",
               )}
             </p>
           </details>
@@ -652,6 +677,7 @@ function Results({ row, t }: { row: Round; t: Copy }) {
 
 type ConnectionProps = { remote?: RemoteAdvisor; setRemote: (p?: RemoteAdvisor) => void };
 function Connection({ t, remote, setRemote, required }: ConnectionProps & { t: Copy; required?: Advisor }) {
+  const { suffix } = useCalibrationOrigin();
   const [code, enter] = useState("");
   const [busy, check] = useState(false);
   const [error, fail] = useState("");
@@ -693,7 +719,7 @@ function Connection({ t, remote, setRemote, required }: ConnectionProps & { t: C
       <div className="it-stack">
         <p>
           {t("在已登录 AI 的电脑上打开", "On the computer signed into your AI, open ")}
-          <Link to="/advisor" target="_blank" rel="noopener noreferrer">
+          <Link to={"/advisor" + suffix} target="_blank" rel="noopener noreferrer">
             {t("提供 AI 建议", "Provide AI advice")}
           </Link>
           {t(
@@ -770,7 +796,11 @@ function Setup({
   const [uploaded, setUpload] = useState<Measure>();
   const [bad, badFile] = useState(false);
   const requestId = useRef(0);
-  const m = uploaded ?? local ?? measurement;
+  const m = bad ? undefined : uploaded ?? local ?? measurement;
+  const channels = new Set(ctx?.case?.channels);
+  const missing = m?.data.modes[0].sensors.filter((sensor) => !channels.has(sensor.name)) ?? [];
+  const invalidBounds = !(Number(percent) >= 1 && Number(percent) <= 20 &&
+    Number.isInteger(Number(max)) && Number(max) >= 1 && Number(max) <= 8);
   async function read(select = false, pair = false) {
     const id = ++requestId.current;
     setChecking(true);
@@ -788,7 +818,7 @@ function Setup({
       const preferred =
         selectedPeer.current?.agent ?? (context.codex ? "codex" : context.claude ? "claude" : "numeric");
       advise(preferred);
-      setDemoAdvisor(preferred);
+      setDemoAdvisor(selectedPeer.current?.agent ?? "numeric");
       choose(Object.keys(c?.materials ?? {}).find((n) => /conc|slab|deck/i.test(n)) ?? "");
       if (c?.measured) {
         try {
@@ -856,7 +886,7 @@ function Setup({
             advisor,
             locale,
           };
-      if (!demo && (!ack || !ctx?.abaqus || !m || !c || bad)) return;
+      if (!demo && (!ack || !ctx?.abaqus || !m || !c || missing.length || invalidBounds)) return;
       if (remote?.agent === input.advisor) input.remoteAdvisor = true;
       else if (input.advisor !== "numeric" && !ctx?.[input.advisor]) throw Error("relay");
       begin(startCycle(input, scope));
@@ -884,6 +914,7 @@ function Setup({
                 : t("Abaqus 未就绪", "Abaqus unavailable")}
           </span>
         </div>
+        {!ctx && <HelperNotice page="calibration" />}
         {message && <p role="alert">{describe(message, t)}</p>}
         <div className="it-actions">
           {!ctx && (
@@ -901,7 +932,7 @@ function Setup({
             <RefreshCw size={14} />
             {t("重新检测", "Recheck")}
           </button>
-          <Link to="/setup">{t("一键部署", "One-click setup")} ↗</Link>
+          <Link to="/setup" target="_blank" rel="noopener noreferrer">{t("一键部署", "One-click setup")} ↗</Link>
           {!ctx && (
             <a href="/abaqus/Start-Solver.zip" download>
               {t("Windows 免安装求解包", "Portable Windows solver")} ↓
@@ -999,6 +1030,7 @@ function Setup({
                   if (!file) return;
                   const n = ++requestId.current;
                   confirm(false);
+                  setUpload(undefined);
                   badFile(true);
                   show("");
                   setChecking(true);
@@ -1017,6 +1049,7 @@ function Setup({
                 }}
               />
             </label>
+            {missing.length > 0 && <p role="alert">{describe("mapping", t)} {missing.map((s) => s.name).join(", ")}</p>}
             {m?.data.notes && m.data.notes !== c.mapping && <p>{m.data.notes}</p>}
             <div className="it-fields" onChange={() => confirm(false)}>
               <label>
@@ -1054,6 +1087,7 @@ function Setup({
                 )}
               </p>
             )}
+            {invalidBounds && <p role="alert">{t("范围需为 1–20%，复算轮数需为 1–8 的整数。", "Use 1–20% and a whole number of trials from 1 to 8.")}</p>}
             <label className="it-check">
               <input type="checkbox" checked={ack} onChange={(e) => confirm(e.target.checked)} />
               {t(
@@ -1063,7 +1097,7 @@ function Setup({
             </label>
             <button
               className="it-primary"
-              disabled={locked || checking || !ack || !ctx.abaqus || !m || !material || bad}
+              disabled={locked || checking || !ack || !ctx.abaqus || !m || !material || missing.length > 0 || invalidBounds}
               onClick={() => start(false)}
             >
               <Play size={16} />

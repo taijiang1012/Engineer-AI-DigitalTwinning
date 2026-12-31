@@ -4,7 +4,7 @@ import { jobSchema, readSimulation } from "../projects/abaqusJob";
 import { adviceContext, exampleSolution, numericAdvice, proposed, solved, type Cycle } from "./engine";
 import type { RemoteAdvisor } from "./relay";
 
-const contextSchema = z.object({
+export const contextSchema = z.object({
   abaqus: z.boolean(),
   machine: z.string(),
   codex: z.boolean(),
@@ -23,6 +23,13 @@ const contextSchema = z.object({
       edgePairs: z.array(z.tuple([z.number().int(), z.number().int()])),
       measured: z.object({ name: z.string(), content: z.string() }).nullable(),
     })
+    .refine(({ nodes, channels, edgePairs, pairs }) => {
+      const indices = edgePairs.flat();
+      return nodes.length === channels.length && new Set(channels).size === channels.length &&
+        channels.every((name) => name.trim() && name === name.trim()) &&
+        pairs === edgePairs.length && new Set(indices).size === indices.length &&
+        indices.every((index) => index >= 0 && index < channels.length);
+    }, "mapping")
     .nullable(),
 });
 export type Context = z.infer<typeof contextSchema>;
@@ -62,7 +69,9 @@ export async function getContext(select = false) {
     new AbortController().signal,
     select ? {} : undefined,
   );
-  return contextSchema.parse(json);
+  const parsed = contextSchema.safeParse(json);
+  if (!parsed.success) throw Error("mapping");
+  return parsed.data;
 }
 export async function download(job: string, ext: "inp" | "cae", index: number) {
   const r = await fetch(connectorUrl + "/jobs/" + job + "/artifacts/" + ext, {

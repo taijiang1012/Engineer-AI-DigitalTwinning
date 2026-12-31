@@ -1,0 +1,51 @@
+.tw-page-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 5px;
+  border: 1px solid var(--tw-info-line, #c4d7ec);
+  background: var(--tw-info-bg, #ebf2fa);
+  color: var(--tw-info, #2d5c94);
+  font-family: var(--wb-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: baseline;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+}
+
+html[data-theme="dark"] .tw-page-chip {
+  border-color: #2c4a6b;
+  background: #172a40;
+  color: #9ac5f8;
+}
+
+.tw-page-chip:hover:not(:disabled) {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tw-page-chip:focus-visible {
+  outline: 2px solid var(--wb-gold, #f2c556);
+  outline-offset: 1px;
+}
+
+.tw-page-chip:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.tw-page-chip-notice {
+  margin-inline-start: 6px;
+  font-size: 0.85em;
+  color: var(--wb-warn, #945600);
+}
+
+html[data-theme="dark"] .tw-page-chip-notice {
+  color: #f2c975;
+}

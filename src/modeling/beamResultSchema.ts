@@ -1,4 +1,14 @@
 import { z } from "zod";
+import type { ModelComponent } from "./engine";
+
+// Imported dimensions follow the global X/Z bounding box. A transverse
+// member's X extent can be a flange width, not the distance between supports.
+export function ambiguousGirderSpan(part: ModelComponent): boolean {
+  return part.kind === "girder" && (part.parameters.length <= part.parameters.width ||
+    (part.memberAxis !== undefined && Math.abs(part.memberAxis[0]) < 1 - 1e-6));
+}
+
+
 export const beamCaseSchema = z.object({
   componentId: z.string().min(1),
   load: z.number().finite().positive().max(10000),
@@ -28,3 +38,24 @@ export const beamResultSchema = z
     { message: "梁曲线坐标与位移必须对应且覆盖全长" },
   );
 export type BeamResult = z.infer<typeof beamResultSchema>;
+
+export function caseKey(projectId: string) {
+  return "smartbridge.beam-case.v1." + projectId;
+}
+
+export function readCase(projectId: string): BeamCase | undefined {
+  try {
+    const parsed = beamCaseSchema.safeParse(
+      JSON.parse(localStorage.getItem(caseKey(projectId)) || "null"),
+    );
+    if (parsed.success && parsed.data.load >= 0.0001 && [10, 20, 40].includes(parsed.data.elements)) return parsed.data;
+  } catch {
+    // Invalid or inaccessible storage starts with the visible default case.
+  }
+  return undefined;
+}
+
+export function sameCase(left: BeamCase, right: BeamCase) {
+  return left.componentId === right.componentId && left.load === right.load &&
+    left.support === right.support && left.elements === right.elements;
+}

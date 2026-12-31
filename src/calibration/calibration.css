@@ -329,3 +329,32 @@
 .it-remote[open] > summary {
   margin-bottom: 9px;
 }
+.it-back {
+  overflow-wrap: anywhere;
+}
+.it-context {
+  margin-block: 10px 24px;
+}
+.it-offline summary {
+  font-weight: 600;
+}
+.it-offline .pr-calibration {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding-top: 0;
+  border: 0;
+}
+.it-offline .pr-calibration > * {
+  min-width: 0;
+  margin: 0;
+}
+.it-offline textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 100%;
+  color: var(--wb-text);
+  background: var(--wb-inset);
+  border: 1px solid var(--wb-line);
+}

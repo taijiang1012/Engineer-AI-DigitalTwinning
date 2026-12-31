@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Check, CircleAlert, Cpu, Download, Link2, Loader2, Play, RefreshCw, Rocket, Square, TriangleAlert, Upload, Wrench } from "lucide-react";
+import { Bot, Check, CircleAlert, Cpu, Download, Link2, Loader2, Play, RefreshCw, Rocket, Square, Terminal, TriangleAlert, Upload, Wrench } from "lucide-react";
 import WorkbenchHeader from "../design/WorkbenchHeader";
 import { useLanguage } from "../design/Language";
-import { browserConnector, installerFor, siteOrigin, storedKey, type AgentName } from "./connector";
+import { browserConnector, installerFor, isPreview, previewOrigin, siteOrigin, storedKey, type AgentName } from "./connector";
 import { saveSetup, savedSetup, SetupRunner, stepOrder, type Step, type StepId } from "./runner";
 import "./setup.css";
 
@@ -20,12 +20,16 @@ function statusText(id: StepId, step: Step, T: T, installer: ReturnType<typeof i
   const map: Record<string, string> = {
     "": T("等待", "Waiting"),
     probing: T("正在查找本机助手…", "Looking for the local helper…"),
-    missing: installer?.os === "mac"
+    missing: isPreview
+      ? T("没找到预览助手。在本仓库终端运行 npm run helper:preview（只接受 " + previewOrigin + "，端口 8790，单独配对），启动后这里会自动继续。", "Preview helper not found. In this repository run npm run helper:preview (accepts only " + previewOrigin + " on port 8790, with its own pairing). This page continues by itself.")
+      : installer?.os === "mac"
       ? T("没找到本机助手。下载后解压，右键 Install-Mac.command 选“打开”。装好后这里会自动继续。", "Not found. Download and unzip, then right-click Install-Mac.command and choose Open. This page continues by itself.")
       : installer?.os === "windows"
       ? T("没找到本机助手。下载后双击 Enable-Modeling.cmd（Windows 提示时选“更多信息 → 仍要运行”）。装好后这里会自动继续。", "Not found. Download and double-click Enable-Modeling.cmd (if Windows warns, choose More info → Run anyway). This page continues by itself.")
       : T("请在要运行模型的 Windows 或 Mac 电脑上打开本页。", "Open this page on the Windows or Mac computer that will run the models."),
-    outdated: T("本机助手版本较旧（" + (step.detail || "未知") + "），请下载新版安装程序运行一次，会自动替换。", "The local helper is out of date (" + (step.detail || "unknown") + "). Download and run the new installer once; it replaces the old one."),
+    outdated: isPreview
+      ? T("预览助手版本较旧（" + (step.detail || "未知") + "），请停止后重新运行 npm run helper:preview。", "The preview helper is out of date (" + (step.detail || "unknown") + "). Stop it and run npm run helper:preview again.")
+      : T("本机助手版本较旧（" + (step.detail || "未知") + "），请下载新版安装程序运行一次，会自动替换。", "The local helper is out of date (" + (step.detail || "unknown") + "). Download and run the new installer once; it replaces the old one."),
     timeout: T("等待安装超时。", "Timed out waiting for the installer."),
     ready: T("已连接，版本 ", "Connected, build ") + (step.detail ?? ""),
     checking: T("正在检查…", "Checking…"),
@@ -62,7 +66,7 @@ export default function Setup() {
   const state = useSyncExternalStore(runner.subscribe, runner.getState);
   const previous = useMemo(savedSetup, [state.result]);
   const installer = installerFor(navigator.platform || navigator.userAgent);
-  const wrongOrigin = location.origin !== siteOrigin;
+  const wrongOrigin = location.origin !== siteOrigin && !isPreview;
   useEffect(() => () => runner.cancel(), [runner]);
 
   const download = () => {
@@ -91,6 +95,9 @@ export default function Setup() {
           <p className="su-note">{T(
             "网页本身不能安装软件或启动电脑上的程序，所以第一次需要你运行一次安装程序。浏览器如果询问“允许访问本地网络/本机设备”，请选择允许。",
             "A web page cannot install software or start programs on your computer, so the first time you run the installer yourself. If the browser asks to allow access to devices on your local network, allow it.")}</p>
+          {isPreview && <p className="su-note"><Terminal size={16} /> {T(
+            "本地预览：请勿运行正式安装程序。在本仓库终端运行 npm run helper:preview，它只接受 " + previewOrigin + "（端口 8790），配对与正式站点分开保存。",
+            "Local preview: do not run the production installer. In this repository run npm run helper:preview; it only accepts " + previewOrigin + " (port 8790) and keeps its pairing separate from the deployed site.")}</p>}
           {wrongOrigin && <p className="su-warn"><TriangleAlert size={16} /> {T("当前不是正式站点，本机助手只接受来自 " + siteOrigin + " 的请求，所以这里的检测不会成功。", "This is not the deployed site. The local helper only accepts requests from " + siteOrigin + ", so checks here will not succeed.")}</p>}
           <div className="su-actions">
             {state.running
@@ -110,8 +117,9 @@ export default function Setup() {
                   <h2><span>{i + 1}</span>{T(titles[id][0], titles[id][1])}</h2>
                   <p className="su-what">{T(titles[id][2], titles[id][3])}</p>
                   {step.status !== "idle" && <p className="su-status" role="status">{statusText(id, step, T, installer)}</p>}
-                  {id === "connector" && (step.action === "install" || step.action === "update") && installer && (
-                    <button className="su-primary" onClick={download}><Download size={16} /> {T("下载安装程序", "Download installer")} ({installer.file})</button>
+                  {id === "connector" && (step.action === "install" || step.action === "update") && (isPreview
+                    ? <p className="su-note"><Terminal size={16} /> <code>npm run helper:preview</code></p>
+                    : installer && <button className="su-primary" onClick={download}><Download size={16} /> {T("下载安装程序", "Download installer")} ({installer.file})</button>
                   )}
                   {id === "ai" && state.tools && (step.status === "warn" || step.status === "fail" || step.status === "ok") && (
                     <div className="su-agents">
@@ -148,9 +156,8 @@ export default function Setup() {
                 {[result.agents.claude?.ok && "Claude Code", result.agents.codex?.ok && "Codex", result.abaqus && "frequencies" in result.abaqus && "Abaqus"].filter(Boolean).join(" · ")}</p>
               {!result.agents.claude?.ok && result.agents.codex?.ok && <p className="su-note">{T("协同建模需要直接读 PDF 图纸，目前只支持本机 Claude Code 或网站的 API Key 模式；Codex 可用于其他建模助手功能。", "Co-Build reads the PDF drawings directly, which currently works with local Claude Code or the site's API-key mode; Codex is available to the other modeling assistant features.")}</p>}
               <div className="su-actions">
-                <button className="su-primary" onClick={() => navigate("/cobuild")}><Upload size={18} /> {T("上传图纸，开始 AI 协同建模", "Upload drawings and start AI Co-Build")}</button>
-                {result.abaqus && "frequencies" in result.abaqus && <button onClick={() => navigate("/workbench")}><Wrench size={16} /> {T("打开建模工作台（Abaqus 建模与校准）", "Open the workbench (Abaqus modeling and calibration)")}</button>}
-                <button onClick={() => navigate("/projects")}>{T("导入建模数据（工程任务）", "Import model data (Engineering Tasks)")}</button>
+                <button className="su-primary" onClick={() => navigate("/projects")}><Upload size={18} /> {T("打开工程任务，上传图纸开始建模", "Open Engineering Tasks and start modeling from drawings")}</button>
+                {result.abaqus && "frequencies" in result.abaqus && <button onClick={() => navigate("/calibration")}><Wrench size={16} /> {T("打开模态校准（Abaqus）", "Open modal calibration (Abaqus)")}</button>}
               </div>
             </> : <>
               <h2><Cpu size={22} /> {T("还没有完成", "Not ready yet")}</h2>

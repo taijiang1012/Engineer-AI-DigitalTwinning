@@ -22,9 +22,9 @@ export const hangerGrid = ["B.11", "B.10", "B.9", "B.8", "B.7", "B.6", "B.5", "B
 export const hangerX = [-36, -28, -20, -12, -4, 4, 12, 20, 28, 36];
 /** Cable centre above top of deck slab at each hanger, ft (S4.03 longitudinal section). */
 export const cableHeight = [13 + 4 / 12, 8 + 11 / 12, 5 + 10 / 12, 3 + 10 / 12, 2 + 8 / 12, 2 + 8 / 12, 3 + 10 / 12, 5 + 10 / 12, 8 + 11 / 12, 13 + 4 / 12];
-/** Grid C (west buttress face) to first hanger: 4'-2" + 11'-5" (S1.04). */
+/** Grid C to first hanger: 4'-2" + 11'-5" (S1.04). */
 export const westEndX = -36 - (4 + 2 / 12) - (11 + 5 / 12);
-/** Last hanger to grid B.14 (east buttress face): 7'-8 3/4" (S1.04). */
+/** Last hanger to grid B.14: 7'-8 3/4" (S1.04). */
 export const eastEndX = 36 + 7 + 8.75 / 12;
 
 export const facts = {
@@ -32,10 +32,10 @@ export const facts = {
     diameterIn: 4.125, // S1.04, S4.03 section A: 4 1/8" diameter
     diameterAltIn: 4, // S4.03 section B and detail 1: "4" DIA"
     minAreaIn2: 11.8, // S1.04, S4.03: min. area of cable = 11.80 sq in
-    Eksi: 18800, // S1.01 bridge cable note 4
+    Eksi: 18800, // S1.01 bridge cable note 1
     FyKsi: 170,
   },
-  hanger: { diameterIn: 1.5, Eksi: 18800 }, // S1.04; S1.01 note 5
+  hanger: { diameterIn: 1.5, Eksi: 18800 }, // S1.04; S1.01 bridge cable note 2
   girder: { section: "W24x76", Ain2: 22.4, IxIn4: 2100, Eksi: 29000 }, // S2.07 floor plan edge members
   floorBeam: { section: "W18x35", spacingFt: 8 }, // S2.07
   roofBeam: { section: "W12x26" }, // S2.07 roof plan

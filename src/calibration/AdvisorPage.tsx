@@ -11,11 +11,13 @@ import {
   type AgentName,
   type ConnectorTools,
 } from "../setup/connector";
+import { HelperNotice, useCalibrationOrigin } from "./navigation";
 import { request } from "./runner";
 import { hostAdvisor, type HostState } from "./relay";
 import "./calibration.css";
 
 export default function AdvisorPage() {
+  const { suffix } = useCalibrationOrigin();
   const { locale } = useLanguage();
   const t = (zh: string, en: string) => (locale === "en" ? en : zh);
   const [tools, setTools] = useState<ConnectorTools>();
@@ -99,7 +101,7 @@ export default function AdvisorPage() {
     <div className="it-page">
       <WorkbenchHeader />
       <main className="wb-container it-advisor">
-        <Link to="/calibration">← {t("模态校准", "Modal calibration")}</Link>
+        <Link to={"/calibration" + suffix}>← {t("模态校准", "Modal calibration")}</Link>
         <h1>{t("用这台电脑提供 AI 建议", "Provide AI advice from this computer")}</h1>
         <section className="it">
           <div className="it-box">
@@ -142,6 +144,7 @@ export default function AdvisorPage() {
                   </>
                 ) : (
                   <>
+                    {!tools && <HelperNotice page="advisor" />}
                     {!busy && (
                       <p>
                         {t(
@@ -159,7 +162,7 @@ export default function AdvisorPage() {
                       <button disabled={busy} onClick={() => void refresh()}>
                         {busy ? t("正在检测…", "Checking…") : t("重新检测", "Recheck")}
                       </button>
-                      <Link to="/setup">{t("设置本机 AI", "Set up local AI")} ↗</Link>
+                      <Link to="/setup" target="_blank" rel="noopener noreferrer">{t("设置本机 AI", "Set up local AI")} ↗</Link>
                     </div>
                   </>
                 )}

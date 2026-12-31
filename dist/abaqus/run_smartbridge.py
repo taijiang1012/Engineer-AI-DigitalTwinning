@@ -12,7 +12,7 @@ import tempfile
 
 FIELDS = {
     "length": (0.05, 500, 1),
-    "width": (0.05, 50, 1),
+    "width": (0.01, 50, 1),
     "height": (0.05, 60, 1),
     "offsetX": (-10000, 10000, 0.001),
     "offsetZ": (-10000, 10000, 0.001),
@@ -43,18 +43,31 @@ def read_job(path):
     values = {}
     seen = set()
     for part in components:
-        name = part["id"].lower()
-        if not re.fullmatch(r"[a-z][a-z0-9]{0,15}", name) or name in seen:
+        identifier = part["id"]
+        if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,15}", identifier):
+            raise ValueError("Invalid component ID")
+        # Mapping files keep the original ID. Only INP parameter prefixes change.
+        name = identifier.lower().replace("-", "_")
+        if name in seen:
             raise ValueError("Invalid or duplicate component ID")
         seen.add(name)
         for field, (minimum, maximum, factor) in FIELDS.items():
             value = numeric(part["parameters"][field], minimum, maximum)
             values[f"{name}_{field.lower()}"] = value * factor
-        for axis in ("x", "z"):
+        for axis in (("x", "y", "z") if "y" in part else ("x", "z")):
             value = part[axis]
             if type(value) not in (int, float) or not math.isfinite(value):
                 raise ValueError("Invalid component position")
             values[f"{name}_{axis}"] = value
+        if "path" in part:
+            path_points = part["path"]
+            if part.get("kind") != "cable" or not isinstance(path_points, list) or not 2 <= len(path_points) <= 64:
+                raise ValueError("Invalid cable path")
+            for i, point in enumerate(path_points, 1):
+                if not isinstance(point, list) or len(point) != 2:
+                    raise ValueError("Invalid cable point")
+                for axis, dimension, coefficient in zip("xy", ("length", "height"), point):
+                    values[f"{name}_point{i}_{axis}"] = numeric(coefficient, -0.5, 0.5) * part["parameters"][dimension]
     return bridge, revision, values
 
 

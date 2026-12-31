@@ -1,7 +1,10 @@
 import { siteName, useLanguage } from "../design/Language";
+import { readCase, sameCase } from "./beamResultSchema";
 import FEAWorkspace from "./FEAWorkspace";
 import TextBuild from "./TextBuild";
 import PublishDialog from "../projects/PublishDialog";
+import { assessModel, isDecisionCurrent, readTaskState } from "../task/workflow";
+import { partStatus } from "./partStatus";
 import { findProject } from "../projects/store";
 import { chinese } from "../design/chinese";
 import { HeaderControls } from "../design/Theme";
@@ -49,7 +52,6 @@ import { Dialog, StateCard } from "../phase1/shared";
 import {
   changes,
   fields,
-  initialSession,
   interpretPrompt,
   latestUndoTarget,
   parameterSchema,
@@ -80,6 +82,7 @@ import {
 } from "./analysis";
 import {
   assistantModels,
+  assistantProviders,
   suggestParameters,
   type AssistantModel,
 } from "./assistant";
@@ -121,8 +124,8 @@ export default function ModelingWorkspace() {
         description={localize(query.error.message)}
         onRetry={() => void query.refetch()}
         action={
-          <Link to="/overview" className="p-btn">
-            {t("返回地图")}</Link>
+          <Link to="/projects" className="p-btn">
+            {t("返回分析项目")}</Link>
         }
       />
     </div>
@@ -136,18 +139,8 @@ export default function ModelingWorkspace() {
 }
 function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
   const { locale, localize, formatMessage, t } = useLanguage();
-  const project = findProject(bridge.id);
-  const freshModel = () => {
-    const base = initialSession(bridge);
-    return project?.inputs
-      ? {
-          ...base,
-          components: project.inputs,
-          selected: project.inputs[0].id,
-          checkpointConfirmed: !project.inputs.some((c) => c.id === "B2"),
-        }
-      : base;
-  };
+  const project = demo ? undefined : findProject(bridge.id);
+  const freshModel = () => restoreSession(null, bridge, project?.inputs);
   const storageKey = sessionKey(bridge.id) + (demo ? ".analysis-demo" : "");
   const reportKey =
     "smartbridge.analysis.v1." + bridge.id + (demo ? ".demo" : "");
@@ -155,7 +148,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
   const [session, dispatch] = useReducer(transition, bridge, (b) => {
     try {
       const raw = localStorage.getItem(storageKey);
-      if (raw) return restoreSession(raw, b);
+      if (raw) return restoreSession(raw, b, project?.inputs);
       const fresh = freshModel();
       return demo
         ? { ...fresh, stage: 6, tick: 5, status: "completed" as const }
@@ -225,8 +218,11 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
   const activeFinding = report?.analysis?.findings.find(
     (finding) => finding.id === activeFindingId,
   );
-  const reportCurrent =
-    !!report && reportFreshness(report, session).state === "current";
+  const [currentCase, setCurrentCase] = useState(() => readCase(bridge.id));
+  const solvedCase = report?.analysis?.beam?.case;
+  const caseChanged = !!(currentCase && solvedCase && !sameCase(currentCase, solvedCase));
+  const reportCurrent = !caseChanged && report?.status === "completed"
+    && reportFreshness(report, session).state === "current";
   const activeComponent = activeFinding
     ? resolveFinding(activeFinding, session).component
     : null;
@@ -260,6 +256,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
   const [showHistory, setShowHistory] = useState(false),
     [showReset, setShowReset] = useState(false),
     [showCloud, setShowCloud] = useState(false),
+    [showIds, setShowIds] = useState(false),
     [componentSearch, setComponentSearch] = useState("");
   const [tab, setTab] = useState<
     "tree" | "scene" | "parameters" | "ai" | "analysis"
@@ -286,7 +283,19 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
       String(selected.parameters[k as keyof Parameters]),
   );
   const blocked = dirty || !!proposal || !!request;
+  const reviewed = isDecisionCurrent(readTaskState(bridge.id), session, "model");
+  const taskPath = "/modeling/" + bridge.id;
   const inputIssues = useMemo(() => getInputIssues(session), [session]);
+  // Same status colours as the task workspace: red = a check found a problem, amber = an open question.
+  // findProject returns a fresh object each render, so the memo keys on the session and re-reads it.
+  const hasIntake = !!project?.intake;
+  const partTones = useMemo(() => {
+    const stored = hasIntake ? findProject(bridge.id) : undefined;
+    if (!stored?.intake) return undefined;
+    const answers = readTaskState(bridge.id).reviewAnswers;
+    const openQuestions = (stored.reviewItems ?? []).filter((_, i) => !answers?.[i]?.trim());
+    return partStatus({ session, intake: stored.intake, openQuestions, checks: assessModel(session) }).tones;
+  }, [hasIntake, bridge.id, session]);
   const undoTarget = latestUndoTarget(session);
   const percent = progress(session);
   const groups = useMemo(
@@ -820,7 +829,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
               {t("项目操作 ")}<ChevronDown size={15} />
             </summary>
             <div>
-              <button disabled={blocked} onClick={() => setShowPublish(true)}>
+              <button disabled={blocked || demo || !reviewed || !reportCurrent} onClick={() => setShowPublish(true)}>
                 {t("添加到地图")}</button>
               <button onClick={() => setShowAbaqus(true)}>
                 {t("Abaqus 三维分析")}</button>
@@ -882,7 +891,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
           </>
         )}
         <div className="m-run-actions">
-          {session.status === "completed" && <Link className="m-button secondary" to="/comparison" onClick={e=>navigateSafely(e,"/comparison")}>{locale==="en"?"Compare model versions":"初版与校准版对比"}</Link>}
+          {!demo && <Link className="m-button secondary" to={taskPath} onClick={e => navigateSafely(e, taskPath)}>{t("工程任务")}</Link>}
           <button
             className="m-button secondary"
             disabled={
@@ -1098,13 +1107,24 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
               {session.status !== "completed" && <div className="model-view-switch">
                 <button className="m-button secondary" aria-pressed={showAssembly} onClick={() => setShowAssembly(!showAssembly)}>{showAssembly ? (locale === "en" ? "Show stages" : "查看阶段清单") : (locale === "en" ? "Show assembly in 3D" : "查看组装中的 3D 模型")}</button>
               </div>}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showCloud}
-                  onChange={(e) => setShowCloud(e.target.checked)}
-                />
-                {t("参考点")}</label>
+              <div className="m-viewport-toggles">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showIds}
+                    onChange={(e) => setShowIds(e.target.checked)}
+                  />
+                  {locale === "en" ? "IDs" : "显示编号"}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showCloud}
+                    onChange={(e) => setShowCloud(e.target.checked)}
+                  />
+                  {t("参考点")}
+                </label>
+              </div>
             </div>
             {activeFinding && (
               <div className="a-scene-context">
@@ -1127,6 +1147,9 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                   fallback={<StateCard title={t("正在加载 3D 建模视图…")} />}
                 >
                   <Scene
+                    showIds={showIds}
+                    autoFit={!!project}
+                    partTones={partTones}
                     session={session}
                     preview={proposal || undefined}
                     onSelect={choose}
@@ -1188,7 +1211,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
             {assistantModel !== "local" && (
               <div className="m-ai-connection">
                 <label>
-                  {assistantModel === "gpt-5-mini" ? "OpenAI" : "Anthropic"} {t(" API 密钥")}<input
+                  {assistantProviders[assistantModel]} {t(" API 密钥")}<input
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
@@ -1312,7 +1335,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
                   report={report}
                   finding={activeFinding}
                   session={session}
-                  disabled={blocked}
+                  disabled={blocked || !reportCurrent}
                   onLocate={() => selectFinding(activeFinding)}
                   onData={() => setSupplementId(activeFinding.id)}
                   onSuggest={requestAnalysis}
@@ -1591,11 +1614,18 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
           </aside>
         </div>
         <div id="workspace-results" className="s-results">
+          {!demo && !reviewed && <p className="fe-notice">
+            {t("先记录当前模型的核对意见")}{" "}
+            <Link to={taskPath} onClick={e => navigateSafely(e, taskPath)}>{t("去核对模型")}</Link>
+          </p>}
           <FEAWorkspace
             session={session}
             report={report}
             archives={archives}
-            blocked={blocked}
+            blocked={blocked || !reviewed || demo}
+            demo={demo}
+            onCaseChange={setCurrentCase}
+            initialMode={demo ? "reports" : "compute"}
             onReport={commitReport}
             onAbaqus={() => setShowAbaqus(true)}
             onChoose={choose}
@@ -1649,7 +1679,7 @@ function Studio({ bridge, demo }: { bridge: Bridge; demo: boolean }) {
       {showAbaqus && (
         <AbaqusRun
           session={session}
-          blocked={blocked}
+          blocked={blocked || !reviewed || demo}
           report={report}
           error={reportError}
           onImport={(file) => void importReport(file)}

@@ -424,7 +424,7 @@
   background: #ccd5df;
 }
 .m-key.selected {
-  background: #2e9eba;
+  background: #e0b020;
 }
 .m-key.current {
   background: #648b7d;
@@ -491,6 +491,12 @@
   font-weight: 400;
   color: #596d83;
   margin-left: 12px;
+}
+.m-viewport-toggles {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
 }
 .m-viewport-top label {
   font-size: 0.875rem;

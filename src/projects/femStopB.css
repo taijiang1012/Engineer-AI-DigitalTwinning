@@ -1,0 +1,344 @@
+.fsb-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--fp-line);
+  border-radius: 10px;
+  background: var(--fp-card);
+  color: var(--fp-text);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fsb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.fsb-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.fsb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: var(--fp-muted);
+}
+
+.fsb-meta code {
+  font-family: var(--fp-mono);
+  font-size: 0.75rem;
+  color: var(--fp-text);
+}
+
+.fsb-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card-open);
+  margin: 0;
+}
+
+.fsb-banner.is-ok {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fsb-banner.is-warn {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fsb-banner.is-err {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+.fsb-banner.is-info {
+  color: var(--fp-info);
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+}
+
+.fsb-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--fp-card-open);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fsb-card-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.fsb-muted {
+  color: var(--fp-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.fsb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.fsb-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 0.78rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.fsb-field label {
+  font-weight: 600;
+  color: var(--fp-body);
+}
+
+.fsb-input,
+.fsb-select,
+.fsb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--fp-line-strong);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.fsb-input.is-num {
+  width: 72px;
+  min-width: 64px;
+  font-family: var(--fp-mono);
+}
+
+.fsb-select.is-compact {
+  width: auto;
+  min-width: 62px;
+}
+
+.fsb-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--fp-line);
+  border-radius: 7px;
+  background: var(--fp-card);
+  box-sizing: border-box;
+}
+
+.fsb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  min-width: 580px;
+}
+
+.fsb-table th,
+.fsb-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--fp-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fsb-table th {
+  font-weight: 700;
+  color: var(--fp-muted);
+  background: var(--fp-card-open);
+  white-space: nowrap;
+}
+
+.fsb-table tr:last-child td {
+  border-bottom: none;
+}
+
+.fsb-mono {
+  font-family: var(--fp-mono);
+  white-space: nowrap;
+}
+
+.fsb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.fsb-badge.is-pass,
+.fsb-badge.is-met {
+  color: var(--fp-ok);
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+}
+
+.fsb-badge.is-fail,
+.fsb-badge.is-not_met {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+.fsb-badge.is-ambiguous,
+.fsb-badge.is-not_comparable,
+.fsb-badge.is-undetermined,
+.fsb-badge.is-warn {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fsb-badge.is-hidden,
+.fsb-badge.is-muted {
+  color: var(--fp-muted);
+  background: var(--fp-card-open);
+  border-color: var(--fp-line);
+}
+
+.fsb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--fp-line-strong);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fsb-btn:hover:not(:disabled) {
+  border-color: var(--fp-text);
+}
+
+.fsb-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fsb-btn.is-primary {
+  background: var(--fp-gold);
+  border-color: var(--fp-gold-line);
+  color: var(--fp-gold-ink);
+}
+
+.fsb-btn.is-primary:hover:not(:disabled) {
+  background: var(--fp-gold-hover);
+}
+
+.fsb-btn.is-ghost {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.fsb-file-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--fp-line-strong);
+  background: var(--fp-card);
+  color: var(--fp-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fsb-file-label.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fsb-file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.fsb-file-input:disabled {
+  cursor: not-allowed;
+}
+
+.fsb-history {
+  display: grid;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.fsb-hist-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fsb-candidates {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--fp-muted);
+  font-family: var(--fp-mono);
+}
+
+@media (max-width: 640px) {
+  .fsb-panel {
+    padding: 10px;
+  }
+  .fsb-card {
+    padding: 9px;
+  }
+}

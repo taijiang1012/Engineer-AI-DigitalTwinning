@@ -16,14 +16,19 @@ try {
     const url = String(input);
     requests.push({ url, body: JSON.parse(String(init?.body)) });
     const text = JSON.stringify({ message: "请先核对荷载、支承和材料数据，现有位移不能确定原因。", changes: { width: 2.8 } });
-    return new Response(JSON.stringify(url.includes("anthropic") ? { content: [{ type: "text", text }] } : { choices: [{ message: { content: text } }] }), { status: 200 });
+    return new Response(JSON.stringify(url.includes("anthropic") ? { content: [{ type: "text", text }] } : url.includes("googleapis") ? { candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }] } : { choices: [{ message: { content: text } }] }), { status: 200 });
   };
-  for (const model of ["gpt-5-mini", "claude-sonnet-4-6"] as const) {
+  for (const model of ["gpt-5-mini", "claude-sonnet-4-6", "gemini-3.5-flash-lite"] as const) {
     const response = await suggestParameters(model, "test-only-key", "请提出核查建议", "G1", component.parameters, new AbortController().signal, context);
     assert.equal(response.parameters, undefined, "analysis must not produce parameter changes even if a provider returns them");
     assert.match(response.message, /核对荷载/);
     const body = requests.at(-1)!.body;
-    const sent = JSON.parse(body.messages.at(-1).content);
+    if (model.startsWith("gemini")) {
+      assert.ok(requests.at(-1)!.url.endsWith("/" + model + ":generateContent"));
+      assert.equal(body.generationConfig.responseMimeType, "application/json");
+      assert.equal(body.generationConfig.thinkingConfig, undefined);
+    }
+    const sent = JSON.parse(body.messages?.at(-1).content ?? body.contents[0].parts[0].text);
     assert.equal(sent.componentId, "G1");
     assert.deepEqual(sent.current, component.parameters);
     assert.ok(sent.analysis.includes('"actual": 32'));

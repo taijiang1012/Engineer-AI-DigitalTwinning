@@ -32,6 +32,7 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
   const [pastedMeasurement, setPastedMeasurement] = useState("");
   const [loadingMeasured, setLoadingMeasured] = useState(false);
   const measurementRevision = useRef(0);
+  const simulationRevision = useRef(0);
   const [baseline, setBaseline] = useState<{ name:string; data:Simulation }>();
   const current = solution ?? imported?.solution;
   const report = useMemo(() => current && measurement ? compareModes(measurement.data, current) : undefined, [measurement, current]);
@@ -41,6 +42,8 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
   async function readMeasurement(name: string, content: Promise<string>) {
     const revision = ++measurementRevision.current;
     setError("");
+    setMeasurement(undefined);
+    onData(undefined);
     try {
       const text = await content;
       const value = measurementSchema.parse(JSON.parse(text.replace(/^\uFEFF/, "")));
@@ -53,13 +56,15 @@ export default function Calibration({ solution, jobId, mappingNote, onData, prev
   }
 
   async function readSimulation(file: File) {
+    const revision = ++simulationRevision.current;
+    setImported(undefined);
     setImportError(false);
     try {
       if (file.size > 20_000_000) throw new Error();
       const data = simulationSchema.parse(JSON.parse((await file.text()).replace(/^\uFEFF/, "")));
-      setImported({ solution: data, name: file.name });
+      if (revision === simulationRevision.current) setImported({ solution: data, name: file.name });
     } catch {
-      setImportError(true);
+      if (revision === simulationRevision.current) setImportError(true);
     }
   }
 

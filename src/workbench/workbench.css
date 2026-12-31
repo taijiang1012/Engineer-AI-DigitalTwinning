@@ -47,3 +47,4 @@
 .wb2-main.expanded .wb2-side { display:none; }
 .wb2-app .wb2-bar { flex-wrap:wrap; }
 .wb2-app .wb2-bar button { padding:6px 12px; border:1px solid var(--wb-line); background:var(--wb-inset); color:var(--wb-text); border-radius:6px; cursor:pointer; }
+.wb2-control-wrap { padding: 8px 12px; border-bottom: 1px solid var(--wb-line); background: var(--wb-panel); }
