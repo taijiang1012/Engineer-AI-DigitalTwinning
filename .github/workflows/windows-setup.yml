@@ -1,0 +1,54 @@
+name: Windows setup
+# Runs the published single-file installer on a disposable Windows machine without Python or Git on the PATH.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/windows-setup.yml", "public/abaqus/Enable-Modeling.cmd"]
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install like a new user and check every component
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          foreach ($name in 'PYTHONHOME','PYTHONPATH','pythonLocation','CLAUDE_CODE_GIT_BASH_PATH') { Remove-Item "env:$name" -ErrorAction SilentlyContinue }
+          Rename-Item 'C:\Program Files\Git' 'Git-hidden'
+          try {
+            $folder = Join-Path $env:TEMP 'New User Downloads'
+            [void][IO.Directory]::CreateDirectory($folder)
+            Copy-Item public\abaqus\Enable-Modeling.cmd $folder
+            $cmd = Join-Path $folder 'Enable-Modeling.cmd'
+            $run = Start-Process $env:ComSpec -ArgumentList "/d /c `"`"$cmd`" < NUL`"" -NoNewWindow -PassThru -Wait
+            Write-Host "Installer exit code $($run.ExitCode)"
+            $root = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning'
+            # Pair as a browser would after the person clicks Allow (no one can click on this machine).
+            $key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+            $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($key))).Replace('-','').ToLower()
+            [IO.File]::WriteAllText((Join-Path $root 'browser.sha256'), $hash)
+            $headers = @{ Origin = 'https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site'; Authorization = "Bearer $key" }
+            $api = 'http://127.0.0.1:8789'
+            Invoke-RestMethod "$api/assistant/info" -Headers $headers | ConvertTo-Json | Write-Host
+            $setup = Invoke-RestMethod "$api/assistant/setup" -Headers $headers -TimeoutSec 120
+            $setup.components | Format-Table id, state, version, detail -AutoSize | Out-String | Write-Host
+            Invoke-RestMethod "$api/assistant/tools" -Headers $headers -TimeoutSec 60 | ConvertTo-Json | Write-Host
+            $fem = Invoke-RestMethod "$api/fem/env" -Headers $headers -TimeoutSec 60
+            $fem | ConvertTo-Json | Write-Host
+            $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Engineer-AI-DigitalTwinning.lnk'
+            if (!(Test-Path $lnk)) { throw 'The assistant is not registered to start with Windows.' }
+            $bad = @($setup.components | Where-Object { $_.state -ne 'ready' })
+            if ($run.ExitCode -or $setup.running -or $bad.Count) { throw "Not ready: $($bad.id -join ', ')" }
+            if ($fem.claude -ne 'signedOut') { throw "Claude Code sign-in state: $($fem.claude)" }
+          } finally {
+            Rename-Item 'C:\Program Files\Git-hidden' 'Git'
+          }
