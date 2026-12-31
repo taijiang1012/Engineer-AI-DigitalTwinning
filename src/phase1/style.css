@@ -1022,12 +1022,12 @@ p {
   gap: 14px;
   padding: 30px;
   text-align: center;
-  color: #52657d;
+  color: var(--wb-body, #52657d);
   height: 100%;
 }
 .p-state > strong {
   font: 700 20px/1.5 var(--p-heading);
-  color: var(--p-navy);
+  color: var(--wb-text, var(--p-navy));
 }
 .p-state > p {
   font-size: 14px;
@@ -1040,8 +1040,19 @@ p {
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: #e9edf5;
-  color: #617496;
+  background: var(--wb-inset, #e9edf5);
+  color: var(--wb-note, #617496);
+}
+html[data-theme="dark"] .p-state {
+  background: var(--wb-page, #131516);
+  color: var(--wb-body, #d0d3d4);
+}
+html[data-theme="dark"] .p-state > strong {
+  color: var(--wb-text, #f3f4f3);
+}
+html[data-theme="dark"] .p-state-icon {
+  background: var(--wb-panel, #1c1f21);
+  color: var(--wb-note, #a7afb3);
 }
 .p-state.error .p-state-icon,
 .p-state.offline .p-state-icon {

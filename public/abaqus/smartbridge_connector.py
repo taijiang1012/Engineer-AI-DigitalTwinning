@@ -38,6 +38,12 @@ ADDRESS = ("127.0.0.1", 8789)
 PREVIEW_ORIGIN = "http://127.0.0.1:4278"
 PREVIEW_ADDRESS = ("127.0.0.1", 8790)
 PREVIEW = False
+TEST_MODE = os.environ.get("SMARTBRIDGE_TEST_NO_STARTUP") == "1"
+if "SMARTBRIDGE_TEST_NO_STARTUP" in os.environ or "SMARTBRIDGE_TEST_PORT" in os.environ:
+    port = int(os.environ.get("SMARTBRIDGE_TEST_PORT", "0"))
+    if not TEST_MODE or not 1024 <= port <= 65535 or port in (ADDRESS[1], PREVIEW_ADDRESS[1]):
+        raise ValueError("Tests require disabled startup and a separate port.")
+    ADDRESS = ("127.0.0.1", port)
 TOKEN = secrets.token_urlsafe(24)
 SOLVING = threading.Lock()
 FEM_HOST_PORT = None
@@ -590,11 +596,30 @@ def run_job(job_id, launcher, config):
 
 
 ASSISTANT = False
+SETUP = None
+setup_runtime = None
 PAIR_LOCK = threading.Lock()
 LOGIN_LOCK = threading.Lock()
 LOGIN_PROCESSES = {}
 ASSISTANT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "Engineer-AI-DigitalTwinning"
 PREVIEW_ASSISTANT_DIR = ASSISTANT_DIR.with_name("Engineer-AI-DigitalTwinning-preview")
+
+
+def enable_setup():
+    """Only the assistant payload bundles the installer. Keep the standalone solver independent."""
+    global SETUP, setup_runtime
+    here = Path(__file__).resolve().parent
+    if not (here / "setup_components.py").is_file():
+        # Running the unbundled development connector.
+        if here.name != "abaqus" or here.parent.name != "public":
+            return
+        here = here.parent.parent / "scripts" / "local-assistant"
+        if not (here / "setup_components.py").is_file():
+            return
+        sys.path.insert(0, str(here))
+    import setup_runtime
+    import setup_components
+    SETUP = setup_components.Manager(sys.modules[__name__])
 
 
 def enable_preview():
@@ -624,6 +649,8 @@ def confirm_pair():
 
 
 def agent_program(name):
+    if name == "claude" and setup_runtime:
+        return setup_runtime.claude_program(ASSISTANT_DIR)
     found = shutil.which(name)
     if found:
         return found
@@ -638,6 +665,18 @@ def agent_program(name):
     return next((str(p) for p in candidates if p.is_file()), None)
 
 
+def agent_env():
+    """Resolve again for each child. Claude and Git Bash may have arrived since login."""
+    env = os.environ.copy()
+    if setup_runtime:
+        bash = setup_runtime.bash_program(ASSISTANT_DIR) if os.name == "nt" else None
+        if bash:
+            env["CLAUDE_CODE_GIT_BASH_PATH"] = bash
+        paths = [str(Path(p).parent) for p in (agent_program("claude"), bash) if p]
+        env["PATH"] = os.pathsep.join(paths + [env.get("PATH", os.defpath)])
+    return env
+
+
 def agent_status(name):
     program = agent_program(name)
     if not program:
@@ -650,7 +689,7 @@ def agent_status(name):
     args = ["login", "status"] if name == "codex" else ["auth", "status"]
     try:
         check = subprocess.run([program, *args], capture_output=True, text=True, errors="replace", timeout=8,
-                               cwd=ASSISTANT_DIR, stdin=subprocess.DEVNULL)
+                               cwd=ASSISTANT_DIR, stdin=subprocess.DEVNULL, env=agent_env())
         if name == "codex":
             if check.returncode == 0:
                 return "ready" if "chatgpt" in (check.stdout + check.stderr).lower() else "other"
@@ -671,14 +710,14 @@ def start_agent_login(name):
     with LOGIN_LOCK:
         current = LOGIN_PROCESSES.get(name)
         if current is None or current.poll() is not None:
-            LOGIN_PROCESSES[name] = subprocess.Popen([program, *args], cwd=ASSISTANT_DIR,
+            LOGIN_PROCESSES[name] = subprocess.Popen([program, *args], cwd=ASSISTANT_DIR, env=agent_env(),
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return True
 
 
 # Build of this connector. The setup page compares it with the build it expects and asks
 # the user to re-run the installer when the running connector is older.
-BUILD = "2026.12.30.2"
+BUILD = "2026.12.31.1"
 FEATURES = ["selftest", "claude-turn", "fem", "modal-loop", "fem-intake"]
 AGENT_LOCKS = {"claude": threading.Lock(), "codex": threading.Lock()}
 MAX_TURN_BYTES = 16 * 1024 * 1024
@@ -751,7 +790,7 @@ def run_claude(system, schema, text=None, content=None, timeout=TURN_TIMEOUT):
             args += ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
             stdin = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
         result = subprocess.run(args, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                timeout=timeout, cwd=folder)
+                                timeout=timeout, cwd=folder, env=agent_env())
     try:
         return claude_result(result.stdout)
     except RuntimeError:
@@ -828,9 +867,9 @@ def fem_plugin_version(folder):
     try:
         folder = Path(folder)
         manifest = json.loads((folder / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-        if manifest.get("name") == "fem" and (folder / "tools" / "host.py").is_file():
+        if isinstance(manifest, dict) and manifest.get("name") == "fem" and (folder / "tools" / "host.py").is_file():
             return str(manifest.get("version") or "?")
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         pass
     return ""
 
@@ -840,8 +879,11 @@ def fem_plugin():
         saved = json.loads((ASSISTANT_DIR / "fem.json").read_text(encoding="utf-8")).get("plugin")
     except (OSError, ValueError, AttributeError):
         saved = None
-    candidates = [saved, os.environ.get("FEM_PLUGIN"), Path.home() / "fem-copilot", "D:/fem-copilot", "C:/fem-copilot",
-                  Path.home() / "Engineer-AI-DigitalTwinning002"]
+    candidates = [ASSISTANT_DIR / saved if isinstance(saved, str) and saved else None,
+                  os.environ.get("FEM_PLUGIN"), Path.home() / "fem-copilot"]
+    if os.name == "nt" and not TEST_MODE:
+        candidates += ["D:/fem-copilot", "C:/fem-copilot"]
+    candidates.append(Path.home() / "Engineer-AI-DigitalTwinning002")
     plugins = Path.home() / ".claude" / "plugins"
     if plugins.is_dir():
         candidates += sorted(p.parent.parent for p in plugins.glob("*/*/*/.claude-plugin/plugin.json"))
@@ -857,9 +899,10 @@ FEM_PYTHON_CACHE = {}
 
 
 def python_imports_fitz(python):
-    """Whether this Python can import PyMuPDF (the fem plugin reads PDF drawings with it). Cached for a minute."""
+    """Cache successful imports, but retry immediately during setup of the private environment."""
     cached = FEM_PYTHON_CACHE.get(python)
-    if cached and time.monotonic() - cached[1] < 60:
+    if cached and time.monotonic() - cached[1] < 60 and (
+            cached[0] or not setup_runtime or python != str(setup_runtime.venv_python(ASSISTANT_DIR))):
         return cached[0]
     try:
         ok = subprocess.run([python, "-c", "import fitz"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
@@ -871,8 +914,11 @@ def python_imports_fitz(python):
 
 
 def fem_python():
-    """(python, imports fitz): a console Python (not pythonw) so the dashboard and its Claude Code session run without
-    windows popping up. When the connector's own Python cannot read PDFs, $FEM_PYTHON or the fem venv is used instead."""
+    """Prefer the full, private modeling environment. Preserve older installations as fallbacks."""
+    if setup_runtime:
+        private = setup_runtime.venv_python(ASSISTANT_DIR)
+        if private.is_file() and python_imports_fitz(str(private)):
+            return str(private), True
     exe = Path(sys.executable)
     if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").is_file():
         exe = exe.parent / "python.exe"
@@ -893,7 +939,8 @@ def python_for_fem():
 def fem_env():
     plugin = fem_plugin()
     python, fitz = fem_python()
-    bash = shutil.which("bash") is not None or (os.name == "nt" and Path(r"C:\Program Files\Git\bin\bash.exe").is_file())
+    bash = bool(setup_runtime.bash_program(ASSISTANT_DIR)) if setup_runtime else (
+        bool(shutil.which("bash")) or (os.name == "nt" and Path(r"C:\Program Files\Git\bin\bash.exe").is_file()))
     return {"plugin": plugin, "version": fem_plugin_version(plugin) if plugin else "", "python": python, "pymupdf": fitz,
             "bash": bash, "claude": agent_status("claude"), "abaqus": bool(find_abaqus()), "tasksRoot": str(FEM_TASKS)}
 
@@ -986,7 +1033,7 @@ def fem_open(name):
             return {"name": name, "port": host["port"]}
         port = free_port()
         python = python_for_fem()
-        env = dict(os.environ, FEM_NO_OPEN="1", FEM_PYTHON=python, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        env = dict(agent_env(), FEM_NO_OPEN="1", FEM_PYTHON=python, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
         claude = agent_command("claude")
         if claude and len(claude) == 1:
             env["FEM_CLAUDE"] = claude[0]  # the same Claude Code that passed the setup test
@@ -21772,6 +21819,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         endpoint = self.path in ("/calibration/context", "/calibration/select", "/calibration/jobs", "/calibration/advice",
+                                 "/assistant/setup", "/assistant/setup/repair", "/assistant/setup/plugin-file",
                                  "/assistant/pair", "/assistant/tools", "/assistant/info", "/assistant/codex/login", "/assistant/claude/login",
                                  "/assistant/codex/selftest", "/assistant/claude/selftest", "/assistant/claude/turn",
                                  "/fem/env", "/fem/tasks", "/fem/plugin", "/fem/tasks/open", "/fem/tasks/stop", "/status", "/test", "/demo", "/jobs", "/measurements", "/fem/progress", "/fem/review") or (
@@ -21792,6 +21840,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, calibration_context())
                 except (OSError, KeyError, ValueError, TypeError, IndexError) as exc:
                     self.reply(400, {"error": str(exc)})
+            elif ASSISTANT and self.path == "/assistant/setup" and SETUP:
+                self.reply(200, SETUP.status())
             elif ASSISTANT and self.path == "/assistant/tools":
                 self.reply(200, {"machine": platform.node(), "python": platform.python_version(),
                                  "abaqus": bool(find_abaqus()), "codex": agent_status("codex"), "claude": agent_status("claude"),
@@ -21865,6 +21915,28 @@ class Handler(BaseHTTPRequestHandler):
                 PAIR_LOCK.release()
         if not self.authorized():
             return
+        if ASSISTANT and SETUP and self.path in ("/assistant/setup/repair", "/assistant/setup/plugin-file"):
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if self.headers.get("Transfer-Encoding") or not 0 < size <= 512:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size))
+            except ValueError:
+                return self.reply(400, {"error": "Invalid setup request."})
+            try:
+                if self.path.endswith("/repair") and isinstance(body, dict) and set(body) == {"id"}:
+                    state = SETUP.repair(body["id"])
+                elif self.path.endswith("/plugin-file") and body == {}:
+                    state = SETUP.plugin_file()
+                else:
+                    raise ValueError("Invalid setup request.")
+            except ValueError as error:
+                return self.reply(400, {"error": str(error)})
+            except RuntimeError:
+                return self.reply(409, {"error": "Setup is already running."})
+            except OSError:
+                return self.reply(503, {"error": "Could not access local setup."})
+            return self.reply(200, state)
         if self.path in ("/calibration/select", "/calibration/advice", "/calibration/jobs"):
             return self.calibration_route()
         if ASSISTANT and self.path in ("/assistant/codex/login", "/assistant/claude/login"):
@@ -23125,12 +23197,13 @@ if __name__ == "__main__":
                         help="Local preview helper: only " + PREVIEW_ORIGIN + " on port 8790, with its own pairing")
     args = parser.parse_args()
     if args.preview:
-        if not args.assistant or args.recover_job:
+        if not args.assistant or args.recover_job or TEST_MODE:
             parser.error("--preview requires --assistant and cannot be combined with --recover-job.")
         enable_preview()
     ASSISTANT = args.assistant
     if ASSISTANT:
         ASSISTANT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        enable_setup()
     if args.recover_job:
         try:
             recover_job(args.recover_job.resolve())

@@ -262,9 +262,12 @@ export default function FemStopA({
   const signoffApproved = Boolean(signoff && signoff.action === "approve" && signoff.valid);
 
   return (
-    <section className="fsa-panel" data-testid="fem-stopa-panel" aria-label={copy("停点 A 生效证据与签认", "Stop A Evidence & Sign-off")}>
+    <section className="fsa-panel" data-testid="fem-stopa-panel" aria-label={copy("确认模型（停点 A）", "Confirm Model (Stop A)")}>
       <div className="fsa-head">
-        <h4>{copy("停点 A：生效证据、签认与简化交付", "Stop A: Evidence, Sign-off & Delivery")}</h4>
+        <h4>
+          {copy("确认模型", "Confirm model")}
+          <small className="fsa-head-sub">{copy("停点 A", "Stop A")}</small>
+        </h4>
         <button type="button" className="fsa-btn is-ghost" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={13} aria-hidden="true" />
           {copy("刷新", "Refresh")}
@@ -318,108 +321,167 @@ export default function FemStopA({
         </p>
       )}
 
-      {status && status.modelChecks && (
-        <div className="fsa-evidence-list" data-testid="stopa-model-checks">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-            <strong style={{ fontSize: 13 }}>{copy("初版模型检查分级（只读）", "Initial Model Review Checks (read-only)")}</strong>
-            {status.modelChecks.recorded ? (
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
-                <span className="fsa-badge is-ai">{copy(`阻塞 ${status.modelChecks.counts.blocking}`, `Blocking: ${status.modelChecks.counts.blocking}`)}</span>
-                <span className="fsa-badge is-ai">{copy(`警告 ${status.modelChecks.counts.warning}`, `Warning: ${status.modelChecks.counts.warning}`)}</span>
-                <span className="fsa-badge is-unchanged">{copy(`提示 ${status.modelChecks.counts.info}`, `Info: ${status.modelChecks.counts.info}`)}</span>
-                <span className="fsa-badge is-engineer">{copy(`通过 ${status.modelChecks.counts.pass}`, `Pass: ${status.modelChecks.counts.pass}`)}</span>
-              </div>
+      {status && (() => {
+        const openCount = status.openQuestions.length;
+        const aiCount = status.unconfirmedAiIds.length;
+        const blockCount = status.modelChecks?.recorded ? status.modelChecks.counts.blocking : 0;
+        const warnCount = status.modelChecks?.recorded ? status.modelChecks.counts.warning : 0;
+        const allZero = openCount === 0 && aiCount === 0 && blockCount === 0 && warnCount === 0;
+        return (
+          <div className="fsa-summary-box" data-testid="stopa-confirm-summary">
+            <strong>{copy("需要您确认的事", "Items to confirm")}</strong>
+            {allZero ? (
+              <span className="fsa-summary-clear" data-testid="stopa-summary-clear">
+                {copy("没有待处理的问题", "No items need your attention")}
+              </span>
             ) : (
-              <span className="fsa-badge is-unchanged">{copy("没有记录", "Not recorded")}</span>
+              <div className="fsa-summary-counts">
+                <span className={`fsa-badge ${openCount > 0 ? "is-ai" : "is-engineer"}`}>
+                  {copy(`未答问题 ${openCount}`, `Open questions: ${openCount}`)}
+                </span>
+                <span className={`fsa-badge ${aiCount > 0 ? "is-ai" : "is-engineer"}`}>
+                  {copy(`待确认 AI 代答 ${aiCount}`, `Unconfirmed AI: ${aiCount}`)}
+                </span>
+                {status.modelChecks?.recorded && (
+                  <>
+                    <span className={`fsa-badge ${blockCount > 0 ? "is-ai" : "is-unchanged"}`}>
+                      {copy(`阻塞检查 ${blockCount}`, `Blocking: ${blockCount}`)}
+                    </span>
+                    <span className={`fsa-badge ${warnCount > 0 ? "is-ai" : "is-unchanged"}`}>
+                      {copy(`警告检查 ${warnCount}`, `Warning: ${warnCount}`)}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
           </div>
-          {status.modelChecks.recorded && status.modelChecks.items.filter((c) => c.level !== "pass").map((c) => {
-            const levelLabel = c.level === "blocking"
-              ? copy("阻塞", "Blocking")
-              : c.level === "warning"
-                ? copy("警告", "Warning")
-                : copy("提示", "Info");
-            const ownerLabel = c.owner === "engineer"
-              ? copy("由工程师处理", "Handled by engineer")
-              : c.owner === "assistant"
-                ? copy("由建模助手处理", "Handled by assistant")
-                : c.owner === "solver"
-                  ? copy("由求解器处理", "Handled by solver")
-                  : copy("无需处理", "No action needed");
-            return (
-              <article key={c.id} className={`fsa-ev-card ${c.level === "blocking" || c.level === "warning" ? "is-ai" : ""}`} data-testid={`stopa-check-${c.id}`}>
-                <div className="fsa-ev-top">
-                  <strong>{en ? c.titleEn : c.titleZh}</strong>
-                  <span className={`fsa-badge ${c.level === "blocking" || c.level === "warning" ? "is-ai" : "is-unchanged"}`}>
-                    {levelLabel}
-                  </span>
-                  {c.severityRecognized === false && (
-                    <span className="fsa-badge is-ai">{copy("级别未识别", "Unrecognized severity")}</span>
-                  )}
-                  <span className="fsa-badge is-unchanged">{ownerLabel}</span>
-                </div>
-                {en ? (
-                  <p className="fsa-qtext">
-                    {c.severityRecognized === false ? `Unrecognized severity (${c.rawSeverity ?? "missing"}); treated as warning. ` : ""}
-                    {c.message}
-                  </p>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                    <p className="fsa-qtext">{c.messageZh || c.message}</p>
-                    {c.message && (
-                      <p className="fsa-qtext" style={{ fontSize: 12, opacity: 0.78 }}>
-                        <strong>插件原文：</strong>{c.message}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div style={{ fontSize: 12, opacity: 0.9, display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span>
-                    <strong>{copy("涉及构件：", "Affected components: ")}</strong>
-                    {c.components.length > 0 ? c.components.join(", ") : copy("未标注具体构件集合", "No specific set listed")}
-                    {c.nodeCount > 0 ? copy(`（${c.nodeCount} 个节点）`, ` (${c.nodeCount} nodes)`) : ""}
-                  </span>
-                  <span>
-                    <strong>{copy("为什么重要：", "Why it matters: ")}</strong>
-                    {en ? c.whyImportantEn : c.whyImportantZh}
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-          {status.modelChecks.recorded && status.modelChecks.counts.pass > 0 && (
-            <details style={{ fontSize: 12.5 }}>
-              <summary style={{ cursor: "pointer" }}>
-                {copy(`查看已通过的检查（${status.modelChecks.counts.pass} 项）`, `Show passed checks (${status.modelChecks.counts.pass})`)}
-              </summary>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
-                {status.modelChecks.items.filter((c) => c.level === "pass").map((c) => (
-                  <div key={c.id} className="fsa-diff-row">
-                    <span><strong>{en ? c.titleEn : c.titleZh}</strong>:</span>
-                    <span>
-                      {en ? c.message : (
-                        <>
-                          {c.messageZh || c.message}
-                          {c.message ? <span style={{ opacity: 0.72, marginLeft: 6 }}>（插件原文：{c.message}）</span> : null}
-                        </>
-                      )}
-                    </span>
-                  </div>
-                ))}
+        );
+      })()}
+
+      {status && status.evidence.some((ev) => ev.aiProxy && !ev.aiConfirmed) && (
+        <div className="fsa-evidence-list" data-testid="stopa-ai-evidence-list">
+          {status.evidence.filter((ev) => ev.aiProxy && !ev.aiConfirmed).map((ev) => (
+            <article
+              key={ev.questionId}
+              className="fsa-ev-card is-ai"
+              data-testid={`stopa-ev-${ev.questionId}`}
+            >
+              <div className="fsa-ev-top">
+                <span className="fsa-qid">{ev.questionId}</span>
+                <span className="fsa-badge is-ai">
+                  <AlertTriangle size={11} aria-hidden="true" />
+                  {copy("AI 代答，未经工程师确认", "AI proxy answer, unconfirmed by engineer")}
+                </span>
+                <span className="fsa-time">{fmtTime(ev.answeredAt)}</span>
               </div>
-            </details>
-          )}
+              <p className="fsa-qtext">{ev.questionText}</p>
+              <p className="fsa-answer">{ev.answer || "—"}</p>
+              <div>{renderDiff(ev)}</div>
+              {!readOnly && (
+                <label className="fsa-confirm-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(checkedAi[ev.questionId])}
+                    onChange={() => toggleAiConfirm(ev.questionId)}
+                    data-testid={`stopa-confirm-ai-${ev.questionId}`}
+                  />
+                  <span>
+                    {copy(
+                      `我已核对并确认 ${ev.questionId} 的 AI 代答`,
+                      `I have reviewed and confirm the AI proxy answer for ${ev.questionId}`,
+                    )}
+                  </span>
+                </label>
+              )}
+            </article>
+          ))}
         </div>
       )}
 
-      {status && status.evidence.length > 0 && (
-        <div className="fsa-evidence-list" data-testid="stopa-evidence-list">
-          {status.evidence.map((ev) => {
-            const isUnconfirmedAi = ev.aiProxy && !ev.aiConfirmed;
-            return (
+      {status && !readOnly && (() => {
+        const signoffForm = (
+          <div className="fsa-signoff-box">
+            <label htmlFor={`fsa-comment-${runId}`}>
+              {copy("确认备注 / 修改意见", "Confirmation note / change comment")}
+            </label>
+            <textarea
+              id={`fsa-comment-${runId}`}
+              className="fsa-textarea"
+              rows={2}
+              maxLength={2000}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder={copy("可选填备注；要求修改时必须填写原因…", "Optional note; required when requesting changes…")}
+            />
+            {status.openQuestions.length > 0 && (
+              <p className="fsa-banner is-warn">
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>
+                  {copy(
+                    `还有 ${status.openQuestions.length} 个未回答的必答问题，暂不可签认。`,
+                    `${status.openQuestions.length} unanswered required question(s) block sign-off.`,
+                  )}
+                </span>
+              </p>
+            )}
+            {status.unconfirmedAiIds.length > 0 && !allAiChecked && (
+              <p className="fsa-banner is-warn" data-testid="stopa-ai-blocker">
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>
+                  {copy(
+                    `存在未确认的 AI 代答（${status.unconfirmedAiIds.join(", ")}），请逐条勾选确认后再签认。`,
+                    `Unconfirmed AI proxy answers (${status.unconfirmedAiIds.join(", ")}) must be individually confirmed before sign-off.`,
+                  )}
+                </span>
+              </p>
+            )}
+            <div className="fsa-actions">
+              <button
+                type="button"
+                className="fsa-btn is-approve"
+                data-testid="stopa-approve-btn"
+                disabled={submitting || approveBlocked}
+                onClick={() => void submitSignoff("approve")}
+              >
+                <ShieldCheck size={14} aria-hidden="true" />
+                {copy("确认模型", "Confirm model")}
+              </button>
+              <button
+                type="button"
+                className="fsa-btn"
+                data-testid="stopa-changes-btn"
+                disabled={submitting || !comment.trim()}
+                onClick={() => void submitSignoff("request_changes")}
+              >
+                {copy("要求修改", "Request changes")}
+              </button>
+            </div>
+          </div>
+        );
+        if (signoffApproved) {
+          return (
+            <details className="fsa-disclosure" data-testid="stopa-reconfirm-disclosure">
+              <summary>{copy("重新确认或要求修改", "Re-confirm or request changes")}</summary>
+              <div style={{ marginTop: 10 }}>{signoffForm}</div>
+            </details>
+          );
+        }
+        return signoffForm;
+      })()}
+
+      {status && status.evidence.some((ev) => !(ev.aiProxy && !ev.aiConfirmed)) && (
+        <details className="fsa-disclosure" data-testid="stopa-evidence-list">
+          <summary>
+            {copy(
+              `查看已记录的问答与模型差异（${status.evidence.filter((ev) => !(ev.aiProxy && !ev.aiConfirmed)).length} 项）`,
+              `Show recorded answers & model diffs (${status.evidence.filter((ev) => !(ev.aiProxy && !ev.aiConfirmed)).length})`,
+            )}
+          </summary>
+          <div className="fsa-evidence-list" style={{ marginTop: 10 }}>
+            {status.evidence.filter((ev) => !(ev.aiProxy && !ev.aiConfirmed)).map((ev) => (
               <article
                 key={ev.questionId}
-                className={`fsa-ev-card ${isUnconfirmedAi ? "is-ai" : ""}`}
+                className="fsa-ev-card"
                 data-testid={`stopa-ev-${ev.questionId}`}
               >
                 <div className="fsa-ev-top">
@@ -427,9 +489,7 @@ export default function FemStopA({
                   <span className={`fsa-badge ${ev.aiProxy ? "is-ai" : "is-engineer"}`}>
                     {ev.aiProxy && <AlertTriangle size={11} aria-hidden="true" />}
                     {ev.aiProxy
-                      ? (ev.aiConfirmed
-                          ? copy("AI 代答（已由工程师确认）", "AI proxy (confirmed by engineer)")
-                          : copy("AI 代答，未经工程师确认", "AI proxy answer, unconfirmed by engineer"))
+                      ? copy("AI 代答（已由工程师确认）", "AI proxy (confirmed by engineer)")
                       : copy("工程师", "Engineer")}
                   </span>
                   <span className="fsa-time">{fmtTime(ev.answeredAt)}</span>
@@ -437,86 +497,106 @@ export default function FemStopA({
                 <p className="fsa-qtext">{ev.questionText}</p>
                 <p className="fsa-answer">{ev.answer || "—"}</p>
                 <div>{renderDiff(ev)}</div>
-                {isUnconfirmedAi && !readOnly && (
-                  <label className="fsa-confirm-row">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(checkedAi[ev.questionId])}
-                      onChange={() => toggleAiConfirm(ev.questionId)}
-                      data-testid={`stopa-confirm-ai-${ev.questionId}`}
-                    />
-                    <span>
-                      {copy(
-                        `我已核对并确认 ${ev.questionId} 的 AI 代答`,
-                        `I have reviewed and confirm the AI proxy answer for ${ev.questionId}`,
-                      )}
-                    </span>
-                  </label>
-                )}
               </article>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        </details>
       )}
 
-      {status && !readOnly && (
-        <div className="fsa-signoff-box">
-          <label htmlFor={`fsa-comment-${runId}`}>
-            {copy("停点 A 签认 / 修改意见", "Stop A sign-off / change comment")}
-          </label>
-          <textarea
-            id={`fsa-comment-${runId}`}
-            className="fsa-textarea"
-            rows={2}
-            maxLength={2000}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder={copy("可选填签认备注；要求修改时必须填写原因…", "Optional sign-off note; required when requesting changes…")}
-          />
-          {status.openQuestions.length > 0 && (
-            <p className="fsa-banner is-warn">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
-                {copy(
-                  `还有 ${status.openQuestions.length} 个未回答的必答问题，暂不可签认。`,
-                  `${status.openQuestions.length} unanswered required question(s) block sign-off.`,
-                )}
+      {status && status.modelChecks && (
+        <details className="fsa-disclosure" data-testid="stopa-model-checks">
+          <summary>
+            <span>{copy("初版模型检查分级（只读）", "Initial Model Review Checks (read-only)")}</span>
+            {status.modelChecks.recorded ? (
+              <span className="fsa-summary-counts" style={{ marginLeft: 8 }}>
+                <span className="fsa-badge is-ai">{copy(`阻塞 ${status.modelChecks.counts.blocking}`, `Blocking: ${status.modelChecks.counts.blocking}`)}</span>
+                <span className="fsa-badge is-ai">{copy(`警告 ${status.modelChecks.counts.warning}`, `Warning: ${status.modelChecks.counts.warning}`)}</span>
+                <span className="fsa-badge is-unchanged">{copy(`提示 ${status.modelChecks.counts.info}`, `Info: ${status.modelChecks.counts.info}`)}</span>
+                <span className="fsa-badge is-engineer">{copy(`通过 ${status.modelChecks.counts.pass}`, `Pass: ${status.modelChecks.counts.pass}`)}</span>
               </span>
-            </p>
-          )}
-          {status.unconfirmedAiIds.length > 0 && !allAiChecked && (
-            <p className="fsa-banner is-warn" data-testid="stopa-ai-blocker">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
-                {copy(
-                  `存在未确认的 AI 代答（${status.unconfirmedAiIds.join(", ")}），请逐条勾选确认后再签认。`,
-                  `Unconfirmed AI proxy answers (${status.unconfirmedAiIds.join(", ")}) must be individually confirmed before sign-off.`,
-                )}
-              </span>
-            </p>
-          )}
-          <div className="fsa-actions">
-            <button
-              type="button"
-              className="fsa-btn is-approve"
-              data-testid="stopa-approve-btn"
-              disabled={submitting || approveBlocked}
-              onClick={() => void submitSignoff("approve")}
-            >
-              <ShieldCheck size={14} aria-hidden="true" />
-              {copy("签认当前模型", "Sign off model")}
-            </button>
-            <button
-              type="button"
-              className="fsa-btn"
-              data-testid="stopa-changes-btn"
-              disabled={submitting || !comment.trim()}
-              onClick={() => void submitSignoff("request_changes")}
-            >
-              {copy("要求修改", "Request changes")}
-            </button>
+            ) : (
+              <span className="fsa-badge is-unchanged" style={{ marginLeft: 8 }}>{copy("没有记录", "Not recorded")}</span>
+            )}
+          </summary>
+          <div className="fsa-evidence-list" style={{ marginTop: 10 }}>
+            {status.modelChecks.recorded && status.modelChecks.items.filter((c) => c.level !== "pass").map((c) => {
+              const levelLabel = c.level === "blocking"
+                ? copy("阻塞", "Blocking")
+                : c.level === "warning"
+                  ? copy("警告", "Warning")
+                  : copy("提示", "Info");
+              const ownerLabel = c.owner === "engineer"
+                ? copy("由工程师处理", "Handled by engineer")
+                : c.owner === "assistant"
+                  ? copy("由建模助手处理", "Handled by assistant")
+                  : c.owner === "solver"
+                    ? copy("由求解器处理", "Handled by solver")
+                    : copy("无需处理", "No action needed");
+              return (
+                <article key={c.id} className={`fsa-ev-card ${c.level === "blocking" || c.level === "warning" ? "is-ai" : ""}`} data-testid={`stopa-check-${c.id}`}>
+                  <div className="fsa-ev-top">
+                    <strong>{en ? c.titleEn : c.titleZh}</strong>
+                    <span className={`fsa-badge ${c.level === "blocking" || c.level === "warning" ? "is-ai" : "is-unchanged"}`}>
+                      {levelLabel}
+                    </span>
+                    {c.severityRecognized === false && (
+                      <span className="fsa-badge is-ai">{copy("级别未识别", "Unrecognized severity")}</span>
+                    )}
+                    <span className="fsa-badge is-unchanged">{ownerLabel}</span>
+                  </div>
+                  {en ? (
+                    <p className="fsa-qtext">
+                      {c.severityRecognized === false ? `Unrecognized severity (${c.rawSeverity ?? "missing"}); treated as warning. ` : ""}
+                      {c.message}
+                    </p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <p className="fsa-qtext">{c.messageZh || c.message}</p>
+                      {c.message && (
+                        <p className="fsa-qtext" style={{ fontSize: 12, opacity: 0.78 }}>
+                          <strong>插件原文：</strong>{c.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 12, opacity: 0.9, display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span>
+                      <strong>{copy("涉及构件：", "Affected components: ")}</strong>
+                      {c.components.length > 0 ? c.components.join(", ") : copy("未标注具体构件集合", "No specific set listed")}
+                      {c.nodeCount > 0 ? copy(`（${c.nodeCount} 个节点）`, ` (${c.nodeCount} nodes)`) : ""}
+                    </span>
+                    <span>
+                      <strong>{copy("为什么重要：", "Why it matters: ")}</strong>
+                      {en ? c.whyImportantEn : c.whyImportantZh}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+            {status.modelChecks.recorded && status.modelChecks.counts.pass > 0 && (
+              <details style={{ fontSize: 12.5 }}>
+                <summary style={{ cursor: "pointer" }}>
+                  {copy(`查看已通过的检查（${status.modelChecks.counts.pass} 项）`, `Show passed checks (${status.modelChecks.counts.pass})`)}
+                </summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
+                  {status.modelChecks.items.filter((c) => c.level === "pass").map((c) => (
+                    <div key={c.id} className="fsa-diff-row">
+                      <span><strong>{en ? c.titleEn : c.titleZh}</strong>:</span>
+                      <span>
+                        {en ? c.message : (
+                          <>
+                            {c.messageZh || c.message}
+                            {c.message ? <span style={{ opacity: 0.72, marginLeft: 6 }}>（插件原文：{c.message}）</span> : null}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
-        </div>
+        </details>
       )}
 
       {status && (
@@ -531,7 +611,7 @@ export default function FemStopA({
           </div>
           <button
             type="button"
-            className="fsa-btn is-deliver"
+            className="fsa-btn is-deliver-quiet"
             data-testid="stopa-download-btn"
             disabled={!status.delivery.available || downloading}
             onClick={() => void downloadDelivery()}

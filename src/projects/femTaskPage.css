@@ -1,0 +1,784 @@
+/* Per-task 5-step page (FemTaskPage) — calm engineering tool styling.
+ * Uses --wb-* and --pr-* tokens; defines --fp-* tokens so moved panels keep proper light/dark contrast. */
+
+.ftp-page {
+  --fp-bg: var(--wb-panel, var(--pr-surface, #fff));
+  --fp-card: var(--wb-inset, #f4f5f4);
+  --fp-card-open: var(--wb-panel, var(--pr-surface, #fff));
+  --fp-line: var(--wb-line, var(--pr-border, #d5dbe3));
+  --fp-line-strong: color-mix(in srgb, var(--fp-line) 72%, var(--wb-text, #202425) 28%);
+  --fp-text: var(--wb-text, var(--pr-text, #202425));
+  --fp-body: var(--wb-body, var(--pr-muted, #424b4e));
+  --fp-muted: var(--wb-note, var(--pr-muted, #566165));
+  --fp-gold: var(--wb-gold, #f2c556);
+  --fp-gold-hover: #f6d173;
+  --fp-gold-ink: #211a0b;
+  --fp-gold-soft: #fff7e0;
+  --fp-gold-line: #e4c062;
+  --fp-accent-text: var(--wb-accent, #785400);
+  --fp-ok: #1f6b49;
+  --fp-ok-bg: #e8f5ee;
+  --fp-ok-line: #b4dfc7;
+  --fp-warn: #8a5200;
+  --fp-warn-bg: #fff4df;
+  --fp-warn-line: #e6c686;
+  --fp-err: #a42828;
+  --fp-err-bg: #fdecec;
+  --fp-info: #285a8f;
+  --fp-info-bg: #edf3fa;
+  --fp-info-line: #c4d6e8;
+  --fp-mono: var(--wb-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--wb-page);
+  color: var(--wb-text);
+  overflow-x: clip;
+}
+
+html[data-theme="dark"] .ftp-page {
+  --fp-bg: var(--wb-panel, #1c1f21);
+  --fp-card: var(--wb-inset, #151819);
+  --fp-card-open: var(--wb-panel, #1c1f21);
+  --fp-line: var(--wb-line, #34383b);
+  --fp-text: var(--wb-text, #f3f4f3);
+  --fp-body: var(--wb-body, #d0d3d4);
+  --fp-muted: var(--wb-note, #a7afb3);
+  --fp-gold-soft: #2c2515;
+  --fp-gold-line: #6b5624;
+  --fp-accent-text: #f2c556;
+  --fp-ok: #8fd5ae;
+  --fp-ok-bg: #152b20;
+  --fp-ok-line: #27543e;
+  --fp-warn: #f2c975;
+  --fp-warn-bg: #2e2312;
+  --fp-warn-line: #624a20;
+  --fp-err: #f5a6a6;
+  --fp-err-bg: #361c1c;
+  --fp-info: #9ac5f8;
+  --fp-info-bg: #162638;
+  --fp-info-line: #2c4a6b;
+}
+
+.ftp-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 24px;
+  padding-bottom: 40px;
+  min-width: 0;
+}
+
+.ftp-loading {
+  margin: 48px 0;
+  color: var(--wb-note);
+  font-size: 0.9375rem;
+}
+
+/* Header area */
+.ftp-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ftp-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ftp-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  color: var(--wb-note);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  padding: 2px 0;
+}
+
+.ftp-back-link:hover {
+  color: var(--wb-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ftp-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+html body .ftp-page .ftp-title {
+  margin: 0;
+  font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--wb-text);
+  overflow-wrap: anywhere;
+}
+
+.ftp-short-id {
+  margin-left: 8px;
+  font-family: var(--wb-mono);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--wb-note);
+}
+
+.ftp-status-line {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--wb-body);
+  line-height: 1.45;
+}
+
+.ftp-records-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--wb-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ftp-records-link:hover {
+  background: var(--wb-inset);
+  color: var(--wb-text);
+  border-color: var(--wb-line);
+}
+
+.ftp-records-link.is-active {
+  background: var(--wb-panel);
+  color: var(--wb-accent);
+  border-color: var(--wb-line);
+  font-weight: 600;
+}
+
+/* Horizontal numbered stepper */
+.ftp-stepper {
+  border-top: 1px solid var(--wb-line);
+  border-bottom: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+  border-radius: 10px;
+  border: 1px solid var(--wb-line);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ftp-stepper ol {
+  display: flex;
+  align-items: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: max-content;
+  width: 100%;
+}
+
+.ftp-stepper li {
+  flex: 1 0 auto;
+  display: flex;
+  min-width: 0;
+}
+
+.ftp-stepper li + li {
+  border-left: 1px solid var(--wb-line);
+}
+
+.ftp-step {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  color: var(--wb-body);
+  background: var(--wb-panel);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.ftp-step:hover {
+  background: var(--wb-inset);
+  color: var(--wb-text);
+}
+
+.ftp-step.is-open {
+  color: var(--wb-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ftp-step.is-open .ftp-step-num {
+  border-color: var(--wb-accent);
+  color: var(--wb-accent);
+  background: var(--wb-panel);
+}
+
+.ftp-step.is-open:hover {
+  background: var(--wb-inset);
+  border-bottom-color: color-mix(in srgb, var(--wb-accent) 45%, transparent);
+}
+
+.ftp-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-line);
+  background: var(--wb-inset);
+  color: var(--wb-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ftp-step.is-current {
+  color: var(--wb-text);
+  font-weight: 600;
+  border-bottom-color: var(--wb-accent);
+  background: var(--wb-inset);
+}
+
+.ftp-step.is-current .ftp-step-num {
+  background: var(--wb-accent);
+  border-color: var(--wb-accent);
+  color: var(--wb-panel);
+}
+
+html[data-theme="dark"] .ftp-step.is-current .ftp-step-num {
+  color: #1c1f21;
+}
+
+.ftp-step.is-done {
+  color: var(--wb-text);
+}
+
+.ftp-step.is-done .ftp-step-num {
+  background: var(--fp-ok-bg);
+  border-color: var(--fp-ok-line);
+  color: var(--fp-ok);
+}
+
+.ftp-step.is-locked {
+  color: var(--wb-note);
+  background: var(--wb-panel);
+}
+
+.ftp-step.is-locked .ftp-step-num {
+  background: transparent;
+  border-color: var(--wb-line);
+  color: var(--wb-note);
+}
+
+.ftp-env-banner {
+  margin-top: 0;
+}
+
+/* Main stage content */
+.ftp-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ftp-stage-build,
+.ftp-stage-review,
+.ftp-stage-solve,
+.ftp-stage-calibrate,
+.ftp-stage-deliver,
+.ftp-stage-records {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ftp-stage-build .pr-fem-progress {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Ready status line on build stage (no duplicate primary button) */
+.ftp-ready-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--fp-ok-line);
+  border-radius: 8px;
+  background: var(--fp-ok-bg);
+  color: var(--fp-ok);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.ftp-ready-line svg {
+  flex-shrink: 0;
+}
+
+/* Viewer container & stub */
+.ftp-viewer-frame {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+  overflow: hidden;
+}
+
+.ftp-viewer-stub {
+  width: 100%;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wb-inset);
+  color: var(--wb-body);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.ftp-viewer-stub-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ftp-viewer-stub-inner strong {
+  font-size: 0.9375rem;
+  color: var(--wb-text);
+}
+
+.ftp-viewer-stub-inner span {
+  font-size: 0.8125rem;
+  color: var(--wb-note);
+  font-family: var(--wb-mono);
+}
+
+/* Compact facts strip on review stage */
+.ftp-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 0;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+  overflow: hidden;
+}
+
+.ftp-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  background: var(--wb-panel);
+  box-shadow: inset -1px 0 0 var(--wb-line), inset 0 -1px 0 var(--wb-line);
+}
+
+.ftp-facts dt {
+  font-size: 0.75rem;
+  color: var(--wb-note);
+}
+
+.ftp-facts dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-text);
+}
+
+/* Open questions list on review stage */
+.ftp-open-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid var(--fp-warn-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+}
+
+.ftp-open-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ftp-open-q-head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ftp-open-questions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.ftp-open-questions li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--wb-body);
+  line-height: 1.5;
+}
+
+.ftp-open-q-id {
+  font-family: var(--wb-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fp-warn);
+  flex-shrink: 0;
+}
+
+/* Quiet workbench link row */
+.ftp-workbench-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.ftp-quiet-link {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: var(--wb-note);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ftp-quiet-link:hover:not(:disabled) {
+  color: var(--wb-accent);
+}
+
+.ftp-quiet-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Lock & empty panels */
+.ftp-lock-panel,
+.ftp-empty-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px 24px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+}
+
+.ftp-empty-panel {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ftp-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--wb-inset);
+  color: var(--wb-note);
+  border: 1px solid var(--wb-line);
+  flex-shrink: 0;
+}
+
+.ftp-lock-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ftp-lock-panel h2,
+.ftp-empty-panel h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--wb-text);
+}
+
+.ftp-lock-panel p,
+.ftp-empty-panel p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--wb-body);
+  line-height: 1.6;
+  max-width: 60ch;
+}
+
+.ftp-lock-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 4px;
+}
+
+.ftp-peek-btn {
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  color: var(--wb-note);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ftp-peek-btn:hover {
+  color: var(--wb-text);
+}
+
+.ftp-peek-banner {
+  margin: 0;
+}
+
+.ftp-notice-box {
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+  color: var(--wb-body);
+  font-size: 0.875rem;
+}
+
+/* Sub-navigation tabs inside calibrate & deliver */
+.ftp-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--wb-line);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ftp-subtab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 14px;
+  margin-bottom: -1px;
+  color: var(--wb-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ftp-subtab:hover {
+  color: var(--wb-text);
+}
+
+.ftp-subtab.is-active {
+  color: var(--wb-accent);
+  border-bottom-color: var(--wb-accent);
+  font-weight: 600;
+}
+
+/* Reduce nested border clutter inside moved panels */
+.ftp-stage-review .fsa-panel,
+.ftp-stage-calibrate .fsb-panel,
+.ftp-stage-deliver .fsc-panel {
+  border-color: var(--wb-line);
+}
+
+/* Bottom next-step bar */
+.ftp-next-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 8px;
+  padding: 16px 20px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+}
+
+.ftp-next-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--wb-body);
+  line-height: 1.5;
+  flex: 1 1 220px;
+}
+
+.ftp-next-btn {
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ftp-next-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ftp-btn-link {
+  text-decoration: none;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Map ResultsWorkspace colours to neutral --wb-* tokens inside FemTaskPage */
+.ftp-page .ar-root {
+  color: var(--wb-text);
+}
+
+.ftp-page :is(.ar-solve-card, .ar-topbar) {
+  background: var(--wb-panel);
+  border-color: var(--wb-line);
+  color: var(--wb-text);
+}
+
+.ftp-page .ar-solve-step {
+  background: var(--wb-inset);
+  border-color: var(--wb-line);
+  color: var(--wb-text);
+}
+
+.ftp-page .ar-solve-details summary {
+  color: var(--wb-accent);
+}
+
+.ftp-page :is(.ar-select, .ar-input) {
+  background: var(--wb-inset);
+  border-color: var(--wb-line);
+  color: var(--wb-text);
+}
+
+.ftp-page .ar-btn.primary {
+  background: var(--wb-gold);
+  border-color: var(--wb-gold);
+  color: #211a0b;
+}
+
+.ftp-page .ar-btn.primary:hover:not(:disabled) {
+  background: #f6d173;
+  border-color: #f6d173;
+}
+
+.ftp-page .ar-version-bar label {
+  color: var(--wb-note);
+}
+
+.ftp-page .ar-solve-msg {
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+  color: var(--fp-info);
+}
+
+.ftp-page .ar-tabs {
+  border-bottom-color: var(--wb-line);
+}
+
+.ftp-page .ar-tabs button[aria-selected="true"] {
+  background: var(--wb-gold);
+  border-color: var(--wb-gold);
+  color: #211a0b;
+}
+
+.ftp-page .ar-empty {
+  background: var(--wb-panel);
+  border-color: var(--wb-line);
+  color: var(--wb-body);
+}
+
+/* Visible keyboard focus across all interactive elements */
+.ftp-page :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 2px;
+}
+
+/* Mobile 390px refinements */
+@media (max-width: 640px) {
+  .ftp-main {
+    padding-top: 16px;
+    padding-bottom: 28px;
+    gap: 14px;
+  }
+
+  .ftp-step {
+    padding: 10px 12px;
+    font-size: 0.8125rem;
+  }
+
+  .ftp-records-link {
+    padding-left: 0;
+  }
+
+  .ftp-viewer-stub {
+    min-height: 240px;
+  }
+
+  .ftp-lock-panel {
+    flex-direction: column;
+    padding: 20px 16px;
+  }
+
+  .ftp-next-bar {
+    padding: 14px 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ftp-next-btn {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .ftp-ready-callout {
+    padding: 14px 16px;
+  }
+
+  .ftp-ready-callout .ftp-btn-link {
+    width: 100%;
+    justify-content: center;
+  }
+}

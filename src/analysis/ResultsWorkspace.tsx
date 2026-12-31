@@ -37,11 +37,13 @@ export default function ResultsWorkspace({
   bridgeId,
   taskName,
   onResultCountChange,
+  compactEmpty = false,
   children,
 }: {
   bridgeId: string;
   taskName?: string;
   onResultCountChange?: (count: number) => void;
+  compactEmpty?: boolean;
   children?: React.ReactNode;
 }) {
   const { locale } = useLanguage();
@@ -505,6 +507,14 @@ export default function ResultsWorkspace({
           )}
         </header>
 
+        {local.available && canUseTask && (
+          <div className="ar-solve-local" data-testid="solve-local" style={{ marginBottom: 14 }}>
+            <LocalSolveButton className="ar-btn primary" local={local} kind="model" disabled={!taskMeta?.currentModel} />
+            <small>{pick("这台电脑有 Abaqus：点一次就会求解、检查自重并导入结果。", "This computer has Abaqus: one click solves, checks self-weight, and imports the results.")}</small>
+            <LocalAbaqusState local={local} />
+          </div>
+        )}
+
         <div className="ar-solve-steps">
           <div className="ar-solve-step">
             <strong>① {pick("下载求解包", "Download solve package")}</strong>
@@ -570,13 +580,6 @@ export default function ResultsWorkspace({
           </div>
         </div>
 
-        {local.available && canUseTask && (
-          <div className="ar-solve-local" data-testid="solve-local">
-            <LocalSolveButton className="ar-btn primary" local={local} kind="model" disabled={!taskMeta?.currentModel} />
-            <small>{pick("这台电脑有 Abaqus：点一次就会求解、检查自重并导入结果，不用上面三步。", "This computer has Abaqus: one click solves, checks the self-weight and imports the results, without the three steps above.")}</small>
-            <LocalAbaqusState local={local} />
-          </div>
-        )}
         {solveMessage && <div className="ar-solve-msg">{solveMessage}</div>}
         {solveError && (
           <div className="ar-error" role="alert">
@@ -596,86 +599,80 @@ export default function ResultsWorkspace({
       </section>
 
       {/* Version management & offline import bar */}
-      <div className="ar-topbar">
-        <div className="ar-version-bar">
-          <label htmlFor="ar-active-version">{pick("计算结果版本", "Result version")}</label>
-          {records.length > 0 ? (
-            <>
-              <select
-                id="ar-active-version"
-                className="ar-select"
-                value={activeRec?.id ?? ""}
-                onChange={(e) => setActiveId(e.target.value)}
+      {(!compactEmpty || records.length > 0) && (
+        <div className="ar-topbar">
+          <div className="ar-version-bar">
+            <label htmlFor="ar-active-version">{pick("计算结果版本", "Result version")}</label>
+            <select
+              id="ar-active-version"
+              className="ar-select"
+              value={activeRec?.id ?? ""}
+              onChange={(e) => setActiveId(e.target.value)}
+            >
+              {records.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.storage === "task" ? `[${pick("任务", "Task")}] ` : `[${pick("离线", "Offline")}] `}
+                  {r.label}
+                  {r.result.modes.length > 0 ? ` (${r.result.modes.length} ${pick("阶", "modes")})` : ""}
+                </option>
+              ))}
+            </select>
+            {activeRec && bindingBadge(activeRec)}
+            {activeRec?.storage === "local" && canUseTask && activeRec.rawZip && (
+              <button
+                type="button"
+                className="ar-btn"
+                disabled={promotingId === activeRec.id}
+                onClick={() => void handlePromoteLocal(activeRec)}
               >
-                {records.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.storage === "task" ? `[${pick("任务", "Task")}] ` : `[${pick("离线", "Offline")}] `}
-                    {r.label}
-                    {r.result.modes.length > 0 ? ` (${r.result.modes.length} ${pick("阶", "modes")})` : ""}
-                  </option>
-                ))}
-              </select>
-              {activeRec && bindingBadge(activeRec)}
-              {activeRec?.storage === "local" && canUseTask && activeRec.rawZip && (
-                <button
-                  type="button"
-                  className="ar-btn"
-                  disabled={promotingId === activeRec.id}
-                  onClick={() => void handlePromoteLocal(activeRec)}
-                >
-                  <Save size={14} />
-                  {promotingId === activeRec.id ? pick("保存中…", "Saving…") : pick("保存到任务目录", "Save to task")}
-                </button>
-              )}
-              {activeRec?.storage !== "task" && activeRec && (
-                <button
-                  type="button"
-                  className="ar-btn danger"
-                  title={pick("删除当前离线版本", "Delete this offline version")}
-                  onClick={() => void handleDelete(activeRec.id)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </>
-          ) : (
-            <span style={{ fontSize: 13, opacity: 0.7 }}>
-              {loading || taskStatus === "loading" ? pick("读取中…", "Loading…") : pick("尚未导入结果", "No results imported yet")}
-            </span>
-          )}
-        </div>
+                <Save size={14} />
+                {promotingId === activeRec.id ? pick("保存中…", "Saving…") : pick("保存到任务目录", "Save to task")}
+              </button>
+            )}
+            {activeRec?.storage !== "task" && activeRec && (
+              <button
+                type="button"
+                className="ar-btn danger"
+                title={pick("删除当前离线版本", "Delete this offline version")}
+                onClick={() => void handleDelete(activeRec.id)}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
 
-        <div className="ar-version-bar">
-          <input
-            type="text"
-            className="ar-input"
-            aria-label={pick("新版本名称", "Version label")}
-            placeholder={pick("版本名称，如 v2 补人行道板", "Version name, e.g. v2 sidewalk deck")}
-            value={versionName}
-            onChange={(e) => setVersionName(e.target.value)}
-            style={{ width: 210 }}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".zip"
-            style={{ display: "none" }}
-            aria-label={pick("上传 Abaqus results zip", "Upload Abaqus results zip")}
-            onChange={(e) => void handleUpload(e.target.files?.[0])}
-          />
-          <button
-            type="button"
-            className="ar-btn"
-            disabled={importing}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} />
-            {importing
-              ? pick("解析中…", "Parsing…")
-              : pick("离线导入 (.zip)", "Offline import (.zip)")}
-          </button>
+          <div className="ar-version-bar">
+            <input
+              type="text"
+              className="ar-input"
+              aria-label={pick("新版本名称", "Version label")}
+              placeholder={pick("版本名称，如 v2 补人行道板", "Version name, e.g. v2 sidewalk deck")}
+              value={versionName}
+              onChange={(e) => setVersionName(e.target.value)}
+              style={{ width: 210 }}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".zip"
+              style={{ display: "none" }}
+              aria-label={pick("上传 Abaqus results zip", "Upload Abaqus results zip")}
+              onChange={(e) => void handleUpload(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              className="ar-btn"
+              disabled={importing}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={14} />
+              {importing
+                ? pick("解析中…", "Parsing…")
+                : pick("离线导入 (.zip)", "Offline import (.zip)")}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <div className="ar-error" role="alert">
@@ -689,27 +686,29 @@ export default function ResultsWorkspace({
       )}
 
       {/* Sub-navigation tabs */}
-      <nav className="ar-tabs" role="tablist" aria-label={pick("分析结果页签", "Result sections")}>
-        {([
-          ["overview", BarChart3, pick("结果概览", "Overview"), false],
-          ["modal", Activity, pick("模态与振型", "Modal & Shapes"), false],
-          ["compare", GitCompare, pick("前后对比", "Compare"), false],
-          ["measured", Layers, pick("与实测对比", "vs. Measured"), false],
-          ["code", BookOpen, pick("与经验值/规范对比", "vs. Empirical / Code"), false],
-        ] as const).map(([key, Icon, label, isStub]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={isStub ? "stub" : undefined}
-            onClick={() => setTab(key)}
-          >
-            <Icon size={15} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      {(!compactEmpty || records.length > 0) && (
+        <nav className="ar-tabs" role="tablist" aria-label={pick("分析结果页签", "Result sections")}>
+          {([
+            ["overview", BarChart3, pick("结果概览", "Overview"), false],
+            ["modal", Activity, pick("模态与振型", "Modal & Shapes"), false],
+            ["compare", GitCompare, pick("前后对比", "Compare"), false],
+            ["measured", Layers, pick("与实测对比", "vs. Measured"), false],
+            ["code", BookOpen, pick("与经验值/规范对比", "vs. Empirical / Code"), false],
+          ] as const).map(([key, Icon, label, isStub]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={isStub ? "stub" : undefined}
+              onClick={() => setTab(key)}
+            >
+              <Icon size={15} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Main content */}
       {tab === "measured" ? (
@@ -731,7 +730,7 @@ export default function ResultsWorkspace({
           onChangeBase={setBaseId}
           onChangeComp={setCompId}
         />
-      ) : !res ? (
+      ) : !res && compactEmpty && records.length === 0 ? null : !res ? (
         <div className="ar-empty">
           <Upload size={32} opacity={0.6} />
           <h3>{pick("导入 Abaqus 计算结果压缩包", "Import an Abaqus Results Zip")}</h3>

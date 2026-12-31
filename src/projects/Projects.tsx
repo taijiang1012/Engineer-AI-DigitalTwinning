@@ -5,16 +5,15 @@ import { z } from "zod";
 import WorkbenchHeader from "../design/WorkbenchHeader";
 import { useLanguage } from "../design/Language";
 import { sessionKey, sessionSchema } from "../modeling/engine";
-import { femSheetToProject } from "../modeling/femSheet";
-import { fem, type FemSheetData } from "../setup/connector";
+import { fem } from "../setup/connector";
+import { isSetupReady } from "../setup/runner";
 import AiPlanning from "./AiPlanning";
 import type { ReviewedDraft } from "./DraftReview";
 import FemEnvCard from "./FemEnvCard";
-import FemProgress, { parseFemSnapshot, type FemProgressSnapshot } from "./FemProgress";
-import { isRunPausedOrPausing } from "./femControl";
+import { importCardSheet } from "./importSheet";
 import { intakeSchema } from "./intake";
 import ProjectCardView from "./ProjectCardView";
-import { mergeProjectCards, resolveCardTitle, type ProjectCard, type WorkbenchProgress } from "./projectCards";
+import { mergeProjectCards, type ProjectCard, type WorkbenchProgress } from "./projectCards";
 import {
   createProject,
   deleteProjectGroup,
@@ -50,7 +49,6 @@ export default function Projects() {
   const en = locale === "en";
   const copy = (zh: string, english: string) => en ? english : zh;
   const titleOf = (card: ProjectCard) => card.shortId ? copy("未命名桥梁", "Untitled bridge") : card.title;
-  const drawer = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -61,13 +59,12 @@ export default function Projects() {
   const [showNew, setShowNew] = useState(false);
   const [showEnvDetails, setShowEnvDetails] = useState(false);
   const [showCompleted, setShowCompleted] = useState(true);
-  const [activeTaskName, setActiveTaskName] = useState<string | null>(null);
-  const [viewedRunId, setViewedRunId] = useState<string | null>(null);
-  const [viewedSnapshot, setViewedSnapshot] = useState<FemProgressSnapshot | null>(null);
   const [storeVersion, setStoreVersion] = useState(0);
   const [sampleRequest, setSampleRequest] = useState(0);
   const [params, setParams] = useSearchParams();
   const sampleHandled = useRef(false);
+  const newHandled = useRef(false);
+  const setupReady = isSetupReady();
 
   const bumpStore = useCallback(() => setStoreVersion((v) => v + 1), []);
 
@@ -99,11 +96,11 @@ export default function Projects() {
     return names.filter((n) => !archivedIds.has(n));
   }, [stored]);
 
-  // Include connector discoveries and any task the user explicitly opens.
+  // Include connector discoveries.
   const [discoveredTaskNames, setDiscoveredTaskNames] = useState<string[]>([]);
   const pollTargets = useMemo(
-    () => [...new Set([...visibleTaskNames, ...discoveredTaskNames, ...(activeTaskName ? [activeTaskName] : [])])],
-    [visibleTaskNames, discoveredTaskNames, activeTaskName],
+    () => [...new Set([...visibleTaskNames, ...discoveredTaskNames])],
+    [visibleTaskNames, discoveredTaskNames],
   );
 
   const { connector, tasks, liveByTask, refreshTasks } = useFemHub(pollTargets);
@@ -138,6 +135,16 @@ export default function Projects() {
       return same ? prev : next;
     });
   }, [connector.paired, merged.inProgress]);
+
+  // /projects?new=1 opens the New Project panel once (e.g. after returning from #/setup).
+  useEffect(() => {
+    if (params.get("new") !== "1" || newHandled.current) return;
+    newHandled.current = true;
+    setShowNew(true);
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   // /projects?sample=9 loads the nine-part example once inside the expanded New Project panel.
   useEffect(() => {
@@ -220,38 +227,17 @@ export default function Projects() {
   const handleFemTaskStarted = (record: FemTaskLink) => {
     setName("");
     setShowNew(false);
-    setActiveTaskName(record.task);
     bumpStore();
     refreshTasks();
+    navigate(`/projects/${encodeURIComponent(record.task)}/build`);
   };
 
-  const importCardSheet = async (card: ProjectCard) => {
+  const handleImportCard = async (card: ProjectCard) => {
     if (!card.taskProjectId || !card.taskName) return;
     setImportingKey(card.key);
     setError("");
     try {
-      let data: FemSheetData | undefined = card.live?.sheet;
-      if (!data?.sheet) {
-        if (!connector.paired || !connector.key) {
-          throw new Error(en ? "Connect the local helper first." : "请先连接并配对本机助手。");
-        }
-        data = await fem.sheet(connector.key, card.taskName);
-      }
-      if (!data?.sheet) {
-        throw new Error(en ? "Model sheet is not ready yet." : "模型信息表尚未生成，请稍后再试。");
-      }
-      const input = "openQuestions" in data
-        ? data
-        : {
-            ...data,
-            openQuestions: card.live?.snapshot?.questions.map(({ id, text }) => ({ id, text: text.slice(0, 900) })),
-          };
-      const project = femSheetToProject(input, {
-        name: resolveCardTitle(card, data),
-        id: card.taskProjectId,
-        lang: en ? "en" : "zh",
-        goal: card.goal,
-      });
+      const project = await importCardSheet(card, { paired: connector.paired, key: connector.key }, en);
       bumpStore();
       navigate("/modeling/" + project.id + "?view=model");
     } catch (cause) {
@@ -272,7 +258,6 @@ export default function Projects() {
     } else {
       setProjectGroupArchived(card.projectIds, card.taskProjectId, archived);
     }
-    if (archived && activeTaskName && activeTaskName === card.taskName) setActiveTaskName(null);
     bumpStore();
   };
 
@@ -286,37 +271,9 @@ export default function Projects() {
       void fem.stop(connector.key, card.taskName).catch(() => {});
     }
     deleteProjectGroup(card.projectIds, card.taskProjectId);
-    if (activeTaskName && activeTaskName === card.taskName) setActiveTaskName(null);
     bumpStore();
     refreshTasks();
   };
-
-  const activeCard = activeTaskName
-    ? [...merged.inProgress, ...merged.completed].find((c) => c.taskName === activeTaskName)
-    : undefined;
-  const activeRunId = activeCard?.live?.snapshot?.runId ?? activeCard?.femTask?.runId ?? null;
-  const viewingHistorical = Boolean(viewedRunId && activeRunId && viewedRunId !== activeRunId);
-
-  useEffect(() => {
-    setViewedRunId(null);
-    setViewedSnapshot(null);
-  }, [activeTaskName]);
-
-  useEffect(() => {
-    if (!activeTaskName || !viewingHistorical || !connector.paired || !connector.key) {
-      setViewedSnapshot(null);
-      return;
-    }
-    let live = true;
-    const load = () => {
-      fem.progress(connector.key, activeTaskName, viewedRunId!)
-        .then((raw) => { if (live) setViewedSnapshot(parseFemSnapshot(raw)); })
-        .catch(() => {});
-    };
-    load();
-    const timer = setInterval(load, 4000);
-    return () => { live = false; clearInterval(timer); };
-  }, [activeTaskName, viewingHistorical, viewedRunId, connector.paired, connector.key]);
 
   const hasOfflinePluginCard = merged.inProgress.some((c) => c.taskProjectId && !connector.paired);
   const envMissingCount = connector.env
@@ -334,20 +291,10 @@ export default function Projects() {
       key={card.key}
       card={card}
       title={titleOf(card)}
-      active={activeTaskName === card.taskName}
       importing={importingKey === card.key}
       paired={connector.paired}
       noAbaqus={Boolean(connector.env && !connector.env.abaqus)}
-      onProgress={(questions) => {
-        if (!card.taskName) return;
-        setActiveTaskName(card.taskName);
-        requestAnimationFrame(() => {
-          const field = questions && drawer.current?.querySelector<HTMLElement>("form :is(select,textarea,input):enabled");
-          (field || drawer.current)?.focus({ preventScroll: true });
-          (field || drawer.current)?.scrollIntoView({ block: field ? "center" : "start" });
-        });
-      }}
-      onImport={() => void importCardSheet(card)}
+      onImport={() => void handleImportCard(card)}
       onArchive={() => handleArchive(card, !card.archived)}
       onDelete={() => handleDelete(card)}
     />
@@ -368,15 +315,22 @@ export default function Projects() {
                 : "新建或启动后，项目会立刻出现在这里，方便随时查看进度和打开工作台。"}
             </p>
           </div>
-          <button
-            type="button"
-            className="pr-primary pr-new-btn"
-            aria-expanded={showNew}
-            onClick={() => setShowNew((v) => !v)}
-          >
-            {showNew ? <X size={18} /> : <Plus size={18} />}
-            {showNew ? t("收起") : t("新建项目")}
-          </button>
+          <div className="pr-head-actions">
+            {!setupReady && !showNew && !connector.paired && (
+              <button type="button" className="pr-primary" onClick={() => navigate("/setup?from=%2Fprojects%3Fnew%3D1")}>
+                {en ? "Set up and start modeling" : "一键配置并开始建模"}
+              </button>
+            )}
+            <button
+              type="button"
+              className={(setupReady || showNew || connector.paired ? "pr-primary" : "pr-secondary") + " pr-new-btn"}
+              aria-expanded={showNew}
+              onClick={() => setShowNew((v) => !v)}
+            >
+              {showNew ? <X size={18} /> : <Plus size={18} />}
+              {showNew ? t("收起") : t("新建项目")}
+            </button>
+          </div>
         </div>
 
         {showEnvBar && (
@@ -508,77 +462,6 @@ export default function Projects() {
           </p>
         )}
 
-        {activeCard && activeCard.taskName && (
-          <section key={activeCard.taskName} ref={drawer} tabIndex={-1} className="pr-active-drawer" aria-label={t("本机读图进度")}>
-            <div className="pr-active-drawer-head">
-              <strong>{titleOf(activeCard)}{activeCard.shortId && <small> #{activeCard.shortId}</small>}</strong>
-              <button type="button" className="pr-icon-btn" aria-label={t("收起")} onClick={() => setActiveTaskName(null)}>
-                <X size={16} />
-              </button>
-            </div>
-            {!connector.paired || !connector.key ? (
-              <p className="pr-file-note">{t("连接本机助手后可查看进度")}</p>
-            ) : activeCard.femTask?.started === false ? (
-              <p className="pr-file-note">{t("任务已创建，等待本机 Claude Code 开始。")}</p>
-            ) : (
-              <>
-                {(() => {
-                  const missingPlugin = Boolean(connector.env && !connector.env.plugin);
-                  const missingAbaqus = Boolean(connector.env && !connector.env.abaqus);
-                  const replayReasons: string[] = [];
-                  if (viewingHistorical) replayReasons.push(copy("当前查看的是历史运行记录", "viewing a historical run"));
-                  if (missingPlugin) replayReasons.push(copy("本机未检测到建模插件", "modeling plugin is not detected"));
-                  if (missingAbaqus) replayReasons.push(copy("本机未检测到 Abaqus 求解器", "Abaqus solver is not detected"));
-                  const effectiveReadOnly = viewingHistorical || missingPlugin;
-                  return (
-                <FemProgress
-                  snapshot={viewingHistorical ? (viewedSnapshot ?? undefined) : activeCard.live?.snapshot}
-                  offline={activeCard.live?.offline || !connector.key}
-                  taskName={activeCard.taskName}
-                  projectName={activeCard.title}
-                  connectorKey={connector.key}
-                  inputFiles={activeCard.live?.sheet?.drawings}
-                  title={t("本机读图进度")}
-                  emptyText={t("任务已创建，等待本机 Claude Code 开始。")}
-                  readOnly={effectiveReadOnly}
-                  replayReasons={replayReasons}
-                  noAbaqus={missingAbaqus && !viewingHistorical}
-                  activeRunId={activeRunId}
-                  selectedRunId={viewedRunId ?? activeRunId}
-                  onSelectRun={(id) => {
-                    if (id === activeRunId) { setViewedRunId(null); setViewedSnapshot(null); }
-                    else setViewedRunId(id);
-                  }}
-                  onRefresh={refreshTasks}
-                  onKillHost={async () => {
-                    await fem.stop(connector.key, activeCard.taskName!);
-                    refreshTasks();
-                  }}
-                  onAnswer={async (id, answers) => {
-                    await fem.review(connector.key, { name: activeCard.taskName!, runId: id, answers });
-                    refreshTasks();
-                  }}
-                />
-                  );
-                })()}
-                {activeCard.stage === "model_ready" && (
-                  <div className="pr-fem-actions">
-                    <p>{t("模型信息表已生成")}</p>
-                    <button
-                      type="button"
-                      className="pr-primary"
-                      disabled={importingKey === activeCard.key || isRunPausedOrPausing(activeCard.live?.snapshot?.state)}
-                      onClick={() => void importCardSheet(activeCard)}
-                    >
-                      {importingKey === activeCard.key ? t("正在导入…") : copy("导入并打开", "Import and open")}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        )}
-
         <section className="pr-projects pr-projects-top" aria-label={t("进行中")}>
           {merged.inProgress.length ? (
             <div className="pr-project-grid">{merged.inProgress.map(renderCard)}</div>
@@ -610,40 +493,37 @@ export default function Projects() {
           </section>
         )}
 
-        <div className="pr-side">
-          <section className="pr-open pr-open-bar" aria-labelledby="pr-import-title">
-            <div className="pr-card-heading">
-              <FileUp size={18} />
-              <h2 id="pr-import-title">{en ? "Open exported JSON" : "打开已导出 JSON"}</h2>
-            </div>
-            <label
-              className={"pr-upload pr-dropzone" + (dragging ? " is-dragging" : "")}
-              onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                const file = event.dataTransfer.files[0];
-                if (file && !busy) void upload(file);
+        <section className="pr-open-quiet" aria-labelledby="pr-import-title">
+          <div className="pr-open-quiet-label">
+            <FileUp size={15} aria-hidden="true" />
+            <span id="pr-import-title">{en ? "Open exported JSON" : "打开已导出 JSON"}</span>
+          </div>
+          <label
+            className={"pr-upload pr-open-quiet-upload" + (dragging ? " is-dragging" : "")}
+            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              const file = event.dataTransfer.files[0];
+              if (file && !busy) void upload(file);
+            }}
+          >
+            <span>{busy ? t("正在读取文件…") : t("导入参数文件")}</span>
+            <input
+              type="file"
+              aria-label={t("导入建模参数文件")}
+              accept=".json,application/json"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void upload(f);
               }}
-            >
-              <strong>{busy ? t("正在读取文件…") : t("导入参数文件")}</strong>
-              <small>{en ? "Drop or browse · JSON ≤ 5 MB" : "拖入或点击选择 · JSON ≤ 5 MB"}</small>
-              <input
-                type="file"
-                aria-label={t("导入建模参数文件")}
-                accept=".json,application/json"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void upload(f);
-                }}
-              />
-            </label>
-            <button onClick={download} className="pr-template">{t("下载参数模板")}</button>
-          </section>
-        </div>
+            />
+          </label>
+          <button type="button" onClick={download} className="pr-template">{t("下载参数模板")}</button>
+        </section>
 
         <p className="pr-storage-note">
           {en

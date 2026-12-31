@@ -10,3 +10,6 @@ backend/.data/
 __pycache__/
 *.pyc
 .venv/
+
+/scripts/local-assistant/plugin-source.json
+.verify/

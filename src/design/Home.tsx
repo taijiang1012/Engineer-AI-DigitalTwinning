@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { siteName, useLanguage } from "./Language";
 import WorkbenchHeader from "./WorkbenchHeader";
 import { initialSession } from "../modeling/engine";
+import { isSetupReady } from "../setup/runner";
 import "../modeling/style.css";
 
 const Scene = lazy(() => import("../modeling/ModelScene"));
@@ -11,6 +12,7 @@ const Scene = lazy(() => import("../modeling/ModelScene"));
 export default function Home() {
   const { locale, t } = useLanguage();
   const en = locale === "en";
+  const setupReady = isSetupReady();
   const session = useMemo(
     () => ({
       ...initialSession({ id: "preview", length: 90, model: "arch" }),
@@ -59,8 +61,13 @@ export default function Home() {
                 : "将图纸与说明整理为可核对的三维桥梁模型，每项数值标注来源。"}
             </p>
             <div className="hm-actions">
-              <Link to="/projects" className="hm-btn hm-btn-primary">
-                {en ? "Start modeling" : "开始建模"}
+              <Link
+                to={setupReady ? "/projects" : "/setup?from=%2Fprojects%3Fnew%3D1"}
+                className="hm-btn hm-btn-primary"
+              >
+                {setupReady
+                  ? (en ? "Start modeling" : "开始建模")
+                  : (en ? "Set up and start modeling" : "一键配置并开始建模")}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
               <Link to="/examples" className="hm-btn hm-btn-secondary">

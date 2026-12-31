@@ -35,11 +35,9 @@ function formatDate(value: string, en: boolean) {
 type CardProps = {
   card: ProjectCard;
   title: string;
-  active: boolean;
   importing: boolean;
   paired: boolean;
   noAbaqus?: boolean;
-  onProgress: (questions: boolean) => void;
   onImport: () => void;
   onArchive: () => void;
   onDelete: () => void;
@@ -110,7 +108,7 @@ function CardMenu({ card, onArchive, onDelete }: Pick<CardProps, "card" | "onArc
 }
 
 export default function ProjectCardView({
-  card, title, active, importing, paired, noAbaqus = false, onProgress, onImport, onArchive, onDelete,
+  card, title, importing, paired, noAbaqus = false, onImport, onArchive, onDelete,
 }: CardProps) {
   const { locale } = useLanguage();
   const copy = (zh: string, en: string) => locale === "en" ? en : zh;
@@ -127,7 +125,7 @@ export default function ProjectCardView({
     waiting_answers: n
       ? copy(`待你回答 ${n} 个问题`, `${n} ${n === 1 ? "question" : "questions"} to answer`)
       : copy("待你回答问题", "Questions to answer"),
-    model_ready: copy("待导入", "Ready to import"),
+    model_ready: paired ? copy("模型已建好", "Model ready") : copy("待导入", "Ready to import"),
     imported: copy("已导入", "Imported"),
   };
   const stepLabel = noAbaqus && readingStep?.label === FEM_STEP_LABELS.solve ? SOLVE_WITHOUT_ABAQUS : readingStep?.label;
@@ -141,9 +139,10 @@ export default function ProjectCardView({
   ].filter(Boolean).join(" · ");
   const titleId = useId();
   const importingLabel = copy("正在导入…", "Importing…");
+  const isPairedTask = Boolean(card.taskName && paired);
 
   return (
-    <article className={"pr-project-card" + (stage === "waiting_answers" ? " is-waiting" : "") + (active ? " is-active" : "")}
+    <article className={"pr-project-card" + (stage === "waiting_answers" ? " is-waiting" : "")}
       aria-labelledby={titleId} data-card-key={card.key} data-stage={stage}>
       <div className="pr-project-card-top">
         <span className="pr-state" title={stepHint}>{status[stage]}</span>
@@ -163,37 +162,60 @@ export default function ProjectCardView({
         </div>
       </div>
       <div className="pr-card-footer">
-        {stage === "reading" && (
-          <button type="button" className="pr-secondary pr-card-action" onClick={() => onProgress(false)}>
-            {copy("查看进度", "View progress")}
-          </button>
-        )}
-        {stage === "waiting_answers" && (
-          <button type="button" className="pr-primary pr-card-action" onClick={() => onProgress(true)}>
-            {copy("回答问题", "Answer questions")}
-          </button>
-        )}
-        {stage === "model_ready" && (
-          <button type="button" className="pr-primary pr-card-action" disabled={importing} onClick={onImport}>
-            {importing ? importingLabel : copy("导入并打开", "Import and open")}
-          </button>
-        )}
-        {stage === "imported" && card.currentProject && (
-          <Link to={"/modeling/" + card.currentProject.id} className="pr-primary pr-card-action">
-            {copy("打开工作台", "Open workbench")}
-          </Link>
-        )}
-        {stage !== "reading" && card.taskName && paired && (
-          <div className="pr-card-links">
-            {card.hasNewVersion && (
-              <button type="button" className="pr-text-link pr-update" disabled={importing} onClick={onImport}>
-                {importing ? importingLabel : copy("导入新版本", "Import update")}
-              </button>
+        {isPairedTask && card.taskName ? (
+          <>
+            {stage === "reading" && (
+              <Link to={`/projects/${encodeURIComponent(card.taskName)}/build`} className="pr-secondary pr-card-action">
+                {copy("查看进度", "View progress")}
+              </Link>
             )}
-            <button type="button" className="pr-text-link" onClick={() => onProgress(false)}>
-              {copy("读图进度", "Progress")}
-            </button>
-          </div>
+            {stage === "waiting_answers" && (
+              <Link to={`/projects/${encodeURIComponent(card.taskName)}/build`} className="pr-primary pr-card-action">
+                {copy("回答问题", "Answer questions")}
+              </Link>
+            )}
+            {stage === "model_ready" && (
+              <Link to={`/projects/${encodeURIComponent(card.taskName)}`} className="pr-primary pr-card-action">
+                {copy("打开项目", "Open project")}
+              </Link>
+            )}
+            {stage === "imported" && (
+              <Link to={`/projects/${encodeURIComponent(card.taskName)}`} className="pr-primary pr-card-action">
+                {copy("打开项目", "Open project")}
+              </Link>
+            )}
+            <div className="pr-card-links">
+              {card.hasNewVersion && (
+                <button type="button" className="pr-text-link pr-update" disabled={importing} onClick={onImport}>
+                  {importing ? importingLabel : copy("导入新版本", "Import update")}
+                </button>
+              )}
+              {stage === "model_ready" && (
+                <button type="button" className="pr-text-link" disabled={importing} onClick={onImport}>
+                  {importing ? importingLabel : copy("在参数工作台中打开", "Open in workbench")}
+                </button>
+              )}
+              {stage === "imported" && card.currentProject && (
+                <Link to={"/modeling/" + card.currentProject.id} className="pr-text-link">
+                  {copy("在参数工作台中打开", "Open in workbench")}
+                </Link>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {stage === "imported" && card.currentProject ? (
+              <Link to={"/modeling/" + card.currentProject.id} className="pr-primary pr-card-action">
+                {copy("打开工作台", "Open workbench")}
+              </Link>
+            ) : stage === "model_ready" ? (
+              <button type="button" className="pr-primary pr-card-action" disabled={importing || !paired} onClick={onImport}>
+                {importing ? importingLabel : copy("打开工作台", "Open workbench")}
+              </button>
+            ) : (
+              <span className="pr-project-meta">{copy("连接本机助手后查看", "Pair helper to open")}</span>
+            )}
+          </>
         )}
       </div>
     </article>

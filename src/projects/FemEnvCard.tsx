@@ -122,12 +122,14 @@ export default function FemEnvCard({ env, connected, paired, busy, onPair, onRet
             tone: "warn",
             status: copy("待登录", "Signed out"),
             hint: isEn ? (
-              <>Run <code>claude</code> in a terminal to sign in.</>
+              <>
+                Sign in on <a href="#/setup">Setup</a>.
+              </>
             ) : (
               <>
-                {t("在终端运行 ")}
-                <code>claude</code>
-                {t(" 登录")}
+                {t("请前往")}
+                <a href="#/setup">{t("一键配置")}</a>
+                {t("页登录。")}
               </>
             ),
           }
@@ -138,12 +140,14 @@ export default function FemEnvCard({ env, connected, paired, busy, onPair, onRet
               tone: "missing",
               status: copy("未安装", "Missing"),
               hint: isEn ? (
-                <>Install Claude Code, then run <code>claude</code> in a terminal to sign in.</>
+                <>
+                  Install and sign in on <a href="#/setup">Setup</a>.
+                </>
               ) : (
                 <>
-                  {t("未安装：请先安装 Claude Code，然后在终端运行 ")}
-                  <code>claude</code>
-                  {t(" 登录")}
+                  {t("请前往")}
+                  <a href="#/setup">{t("一键配置")}</a>
+                  {t("页安装并登录。")}
                 </>
               ),
             }
@@ -160,12 +164,14 @@ export default function FemEnvCard({ env, connected, paired, busy, onPair, onRet
                       ? copy("其他认证方式", "Other auth")
                       : copy("状态未知", "Unknown"),
               hint: isEn ? (
-                <>Run <code>claude</code> in a terminal to sign in.</>
+                <>
+                  Check sign-in on <a href="#/setup">Setup</a>.
+                </>
               ) : (
                 <>
-                  {t("在终端运行 ")}
-                  <code>claude</code>
-                  {t(" 登录")}
+                  {t("请前往")}
+                  <a href="#/setup">{t("一键配置")}</a>
+                  {t("页检查登录状态。")}
                 </>
               ),
             };
@@ -196,14 +202,13 @@ export default function FemEnvCard({ env, connected, paired, busy, onPair, onRet
           status: copy("未找到", "Not found"),
           hint: isEn ? (
             <>
-              Not found: place <code>Engineer-AI-DigitalTwinning</code> in <code>~/fem-copilot</code> or set it on{" "}
-              <a href="#/setup">One-click setup</a>.
+              Not found. Install or choose it on <a href="#/setup">Setup</a>.
             </>
           ) : (
             <>
-              {t("未找到：把 Engineer-AI-DigitalTwinning 放在 ~/fem-copilot 或在")}
-              <a href="#/setup">{t("一键部署")}</a>
-              {t("页设置")}
+              {t("未找到，请前往")}
+              <a href="#/setup">{t("一键配置")}</a>
+              {t("页安装或选择。")}
             </>
           ),
         };

@@ -1085,7 +1085,7 @@ function FemTaskProgress({ task, secret, forget, disconnect, error, setError }: 
   }
 
   return <section className="pr-fem-run" aria-label={t("本机读图进度")}>
-    <FemProgress snapshot={snapshot} offline={offline || !secret} taskName={task.task} projectName={task.name} connectorKey={secret} title={t("本机读图进度")}
+    <FemProgress snapshot={snapshot} offline={offline || !secret} taskName={task.task} connectorKey={secret} title={t("本机读图进度")}
       emptyText={t("任务已创建，等待本机 Claude Code 开始。")}
       onKillHost={async () => { await fem.stop(secret, task.task); }}
       onAnswer={async (id, answers) => { await fem.review(secret, { name: task.task, runId: id, answers }); }}/>

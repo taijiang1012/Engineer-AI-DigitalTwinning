@@ -113,7 +113,9 @@ export function resolveCardTitle(
 function cardStatus(project: Project | undefined, task: FemTask | undefined, live: LiveTaskData | undefined, imported: FemImport | undefined) {
   const snapshot = live?.snapshot;
   const busy = snapshot?.busy || snapshot?.host?.busy;
-  const waiting = snapshot ? snapshot.atReview && !busy : task?.atReview;
+  const hasQuestions = (snapshot?.questions?.length ?? 0) > 0;
+  // A run in state "waiting"/atReview with zero questions is NOT waiting for answers (e.g. waiting for Abaqus).
+  const waiting = snapshot ? snapshot.atReview && !busy && hasQuestions : task?.atReview;
   // Neither an initial import nor an update should offer an unfinished draft.
   const running = busy || snapshot?.steps?.some(step => step.running);
   const hasSheet = live?.sheet ? Boolean(live.sheet.sheet) : task?.sheet;

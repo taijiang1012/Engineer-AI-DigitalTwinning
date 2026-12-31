@@ -115,22 +115,120 @@ html[data-theme="dark"] .pr-fem-progress {
   border-color: var(--fp-warn-line);
 }
 
-/* Progress steps list: compact width, status dot + text right beside step name */
-.pr-fem-progress .pr-fem-stages {
+.fp-muted-line {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--fp-muted);
+  line-height: 1.5;
+}
+
+.fp-toolbar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fp-control-disclosure {
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--wb-panel, var(--fp-bg));
+}
+
+.fp-control-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fp-body);
+  list-style: none;
+}
+
+.fp-control-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fp-control-disclosure > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: var(--fp-muted);
+  font-weight: 600;
+}
+
+.fp-control-disclosure[open] > summary::after {
+  content: "−";
+}
+
+.fp-control-body {
+  padding: 0 12px 12px;
+}
+
+.fp-control-body .fc-bar {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.fc-state-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--fp-line);
+  color: var(--fp-body);
+  background: var(--fp-card);
+}
+
+.fc-state-chip.is-running,
+.fc-state-chip.is-resuming {
+  color: var(--fp-info);
+  background: var(--fp-info-bg);
+  border-color: var(--fp-info-line);
+}
+
+.fc-state-chip.is-paused,
+.fc-state-chip.is-pause_requested,
+.fc-state-chip.is-waiting {
+  color: var(--fp-warn);
+  background: var(--fp-warn-bg);
+  border-color: var(--fp-warn-line);
+}
+
+.fc-state-chip.is-failed,
+.fc-state-chip.is-stopped {
+  color: var(--fp-err);
+  background: var(--fp-err-bg);
+  border-color: color-mix(in srgb, var(--fp-err) 35%, var(--fp-line));
+}
+
+/* Vertical progress checklist: main focus of the build stage */
+.pr-fem-progress .pr-fem-stages,
+.pr-fem-progress .pr-fem-stages.is-vertical {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-  gap: 10px 20px;
-  max-width: 1040px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 780px;
 }
 
 .pr-fem-progress .pr-fem-stages > li {
   min-width: 0;
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fp-line);
+}
+
+.pr-fem-progress .pr-fem-stages > li:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .pr-fem-progress .pr-fem-stages h4 {
@@ -145,27 +243,34 @@ html[data-theme="dark"] .pr-fem-progress {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .pr-fem-progress .pr-fem-stages ul li {
   display: grid;
   gap: 2px;
-  padding: 3px 0 3px 0;
-  max-width: 440px;
+  padding: 6px 10px;
+  border-radius: 6px;
 }
 
-.pr-fem-progress .pr-fem-stages ul li[aria-current] {
-  border-inline-start: 2px solid var(--fp-gold);
-  padding-inline-start: 8px;
+.pr-fem-progress .pr-fem-stages ul li[aria-current],
+.pr-fem-progress .pr-fem-stages ul li.is-active-step {
+  border-inline-start: 3px solid var(--wb-accent, var(--fp-gold));
+  background: var(--fp-card);
+  padding-inline-start: 12px;
 }
 
 .pr-fem-progress .pr-fem-stages ul li > div {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
+}
+
+.pr-fem-progress .pr-fem-review.is-priority {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .fp-step-name {

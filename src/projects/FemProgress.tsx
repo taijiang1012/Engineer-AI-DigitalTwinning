@@ -8,16 +8,7 @@ import { extractPageNumber, femPdfErrorText, openFemPdfPage, PAGE_REF_RE } from 
 import FemControlBar from "./FemControlBar";
 import FemDialogueDrawer, { FemAuthImage, type DialogueTab } from "./FemDialogueDrawer";
 import { type GlossaryTermId } from "./FemGlossary";
-import FemStopA from "./FemStopA";
-import FemStopB from "./FemStopB";
-import FemCalibration from "./FemCalibration";
-import FemCredibility from "./FemCredibility";
-import FemStopC from "./FemStopC";
-import FemSensitivity from "./FemSensitivity";
-import FemVersions from "./FemVersions";
-import FemExtensions from "./FemExtensions";
-import FemTranslateCopy from "./FemTranslateCopy";
-import { isRunPausedOrPausing } from "./femControl";
+import { isRunPausedOrPausing, formatRunStateLabel } from "./femControl";
 import "./femProgress.css";
 
 const stepIds = z.enum(["inputs", "read", "sheet", "check", "build", "solve", "verify", "review"]);
@@ -189,7 +180,7 @@ const deliveryReasons: Record<NonNullable<FemQuestionBatch["deliveryReason"]>, [
   submit_failed: ["回答已写入，但任务没有继续。请重新通知，回答不会重复。", "The answers were recorded, but the run did not continue. Notify again; answers are not repeated."],
 };
 
-export default function FemProgress({ snapshot, offline = false, onAnswer, title, emptyText, pdfUrl, taskName, projectName, connectorKey, inputFiles, onRefresh, onKillHost, readOnly = false, replayReasons = [], noAbaqus = false, selectedRunId, onSelectRun, activeRunId }: {
+export default function FemProgress({ snapshot, offline = false, onAnswer, title, emptyText, pdfUrl, taskName, connectorKey, inputFiles, onRefresh, onKillHost, readOnly = false, replayReasons = [], noAbaqus = false, selectedRunId, onSelectRun, activeRunId }: {
   snapshot?: Snapshot; offline?: boolean;
   /** Sends the engineer's answers for this run; reject to show the retry message. */
   onAnswer: (runId: string | null, answers: FemAnswers) => Promise<void>;
@@ -218,7 +209,6 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
   const { locale } = useLanguage();
   const en = locale === "en";
   const copy = (zh: string, enText: string) => en ? enText : zh;
-  const [proposalBase, setProposalBase] = useState<{ id: string; at: number } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DialogueTab>("chat");
   const [drawerTerm, setDrawerTerm] = useState<GlossaryTermId | undefined>(undefined);
@@ -472,12 +462,43 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
 
   const hasSteps = Boolean(snapshot?.steps.length);
   const pausedOrPausing = isRunPausedOrPausing(snapshot?.state);
-  const reviewPending = snapshot?.atReview && !snapshot.busy && !readOnly;
+  const runNeedsAttention = pausedOrPausing || snapshot?.state === "failed" || snapshot?.state === "stopped";
+  const [controlOpen, setControlOpen] = useState(runNeedsAttention);
+  useEffect(() => {
+    if (runNeedsAttention) setControlOpen(true);
+  }, [runNeedsAttention]);
   const questions = snapshot?.questions ?? [];
+  const waitingForAbaqus = Boolean(snapshot?.atReview && !snapshot.busy && questions.length === 0 && noAbaqus);
+  const reviewPending = snapshot?.atReview && !snapshot.busy && !readOnly && questions.length > 0;
   const answeredCount = questions.filter(q => isQuestionDone(q.id)).length;
   const totalCount = questions.length;
   const remainingCount = totalCount - answeredCount;
   const allAnswered = totalCount > 0 && remainingCount === 0;
+
+  const progressChecklist = hasSteps && (
+    <ol className="pr-fem-stages is-vertical" aria-live="polite">{groups.map(group => <li key={group.ids[0]}>
+      <h4>{group.title}</h4>
+      <ul>{snapshot?.steps.filter(step => group.ids.includes(step.id)).map(step => {
+        const statusKey = step.status === "ask" ? "ask"
+          : step.running ? (step.status === "fail" ? "fail" : "running")
+          : step.status;
+        const status = step.status === "ask" ? (snapshot.questions.length ? copy("等待你确认", "Waiting for you") : copy("见下一步", "See the next step"))
+          : step.running ? copy(step.status === "fail" ? "正在修正" : "进行中", step.status === "fail" ? "Correcting" : "In progress")
+          : { todo: copy("待开始", "Pending"), done: copy("已完成", "Done"), fail: copy("检查未通过", "Check failed") }[step.status];
+        const summary = details(step);
+        return <li key={step.id} className={step.running || step.status === "ask" ? "is-active-step" : undefined} aria-current={step.running || step.status === "ask" ? "step" : undefined}>
+          <div>
+            <span className="fp-step-name">{labels[step.id]}</span>
+            <span className={`fp-step-status is-${statusKey}`}>
+              <span className="fp-step-dot" aria-hidden="true" />
+              {status}
+            </span>
+          </div>
+          {summary && <small>{summary}</small>}
+        </li>;
+      })}</ul>
+    </li>)}</ol>
+  );
 
   return <section className="pr-fem-progress" aria-labelledby="fem-progress-title">
     <div className="fp-head">
@@ -485,43 +506,66 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
       {snapshot?.runId && <p className="pr-file-note">{copy("任务", "Run")} <code>{snapshot.runId}</code></p>}
     </div>
     {replayReasons.length > 0 && (
-      <p role="status" className="fp-notice is-warn" data-testid="fem-replay-banner">
-        <strong>{readOnly ? copy("只读回放", "Read-only replay") : copy("本机不能求解", "No solves on this computer")}</strong>
-        {copy("：", ": ")}
-        {replayReasons.join(copy("；", "; "))}
-        {readOnly
-          ? copy("。已禁用启动真实运行和修改操作。", ". Live runs and modifications are disabled.")
-          : copy("。读图、建模和回答问题照常可用；求解请导出求解包到有 Abaqus 的电脑（如 CAEN）运行。", ". Reading, modeling and answers still work here; export the solve package to a computer with Abaqus (such as CAEN).")}
-      </p>
+      readOnly ? (
+        <p role="status" className="fp-notice is-warn" data-testid="fem-replay-banner">
+          <strong>{copy("只读回放", "Read-only replay")}</strong>
+          {copy("：", ": ")}
+          {replayReasons.join(copy("；", "; "))}
+          {copy("。已禁用启动真实运行和修改操作。", ". Live runs and modifications are disabled.")}
+        </p>
+      ) : (
+        <p role="status" className="fp-muted-line" data-testid="fem-replay-banner">
+          {copy("本机无 Abaqus，求解步骤需导出求解包到有 Abaqus 的电脑运行。", "No Abaqus on this computer; export the solve package at the solve step.")}
+        </p>
+      )
     )}
     {taskName && connectorKey && /^sb-fem-[0-9a-f]{12}$/.test(taskName) && snapshot?.runId && (
       <>
-        <FemControlBar
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          runState={snapshot.state}
-          declaration={snapshot.declaration}
-          readOnly={readOnly}
-          selectedRunId={selectedRunId}
-          onSelectRun={onSelectRun}
-          activeRunId={activeRunId}
-          onChanged={() => onRefresh?.()}
-          onKillHost={onKillHost}
-        />
-        <div className="fd-bar" role="toolbar" aria-label={copy("建模辅助工具", "Modeling tools")}>
-          <button type="button" className="fd-launch-btn is-primary" onClick={() => openDrawer("chat")}>
-            <MessageSquare size={14} aria-hidden="true" />
-            {copy("建模助手对话", "Assistant Chat")}
-          </button>
-          <button type="button" className="fd-launch-btn" onClick={() => openDrawer("glossary", { term: "frequency" })}>
-            <BookOpen size={14} aria-hidden="true" />
-            {copy("术语图解", "Glossary")}
-          </button>
-          <button type="button" className="fd-launch-btn" onClick={() => openDrawer("links")}>
-            <Link2 size={14} aria-hidden="true" />
-            {copy("图纸与属性联动", "Drawing Links")}
-          </button>
+        <div className="fp-toolbar-row">
+          <div className="fd-bar" role="toolbar" aria-label={copy("建模辅助工具", "Modeling tools")}>
+            <button type="button" className="fd-launch-btn" onClick={() => openDrawer("chat")}>
+              <MessageSquare size={14} aria-hidden="true" />
+              {copy("建模助手对话", "Assistant Chat")}
+            </button>
+            <button type="button" className="fd-launch-btn" onClick={() => openDrawer("glossary", { term: "frequency" })}>
+              <BookOpen size={14} aria-hidden="true" />
+              {copy("术语图解", "Glossary")}
+            </button>
+            <button type="button" className="fd-launch-btn" onClick={() => openDrawer("links")}>
+              <Link2 size={14} aria-hidden="true" />
+              {copy("图纸与属性联动", "Drawing Links")}
+            </button>
+          </div>
+          <details
+            className="fp-control-disclosure"
+            open={controlOpen}
+            onToggle={(e) => setControlOpen((e.currentTarget as HTMLDetailsElement).open)}
+            data-testid="fem-control-disclosure"
+          >
+            <summary>
+              <span>{copy("运行控制", "Run controls")}</span>
+              {snapshot.state && (
+                <span className={`fc-state-chip is-${snapshot.state}`}>
+                  {formatRunStateLabel(snapshot.state, en)}
+                </span>
+              )}
+            </summary>
+            <div className="fp-control-body">
+              <FemControlBar
+                taskName={taskName}
+                connectorKey={connectorKey}
+                runId={snapshot.runId}
+                runState={snapshot.state}
+                declaration={snapshot.declaration}
+                readOnly={readOnly}
+                selectedRunId={selectedRunId}
+                onSelectRun={onSelectRun}
+                activeRunId={activeRunId}
+                onChanged={() => onRefresh?.()}
+                onKillHost={onKillHost}
+              />
+            </div>
+          </details>
         </div>
         <FemDialogueDrawer
           key={`${taskName}|${snapshot.runId}`}
@@ -547,32 +591,12 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
       {snapshot.host.elapsed_s ? copy(` · 已用 ${Math.max(1, Math.round(snapshot.host.elapsed_s / 60))} 分钟`, ` · ${Math.max(1, Math.round(snapshot.host.elapsed_s / 60))} min`) : ""}</p>}
     {snapshot?.host?.last_error && <p role="alert" className="fp-notice is-err">{copy("Claude Code 报错：", "Claude Code error: ")}{snapshot.host.last_error.slice(0, 400)}</p>}
     {snapshot?.state === "paused" && <p role="status" className="fp-notice is-warn">{copy("仓库任务已暂停，暂停期间不会提交新作业。", "The FEM run is paused; no new jobs will be submitted.")}</p>}
-    {hasSteps && <ol className="pr-fem-stages" aria-live="polite">{groups.map(group => <li key={group.ids[0]}>
-      <h4>{group.title}</h4>
-      <ul>{snapshot?.steps.filter(step => group.ids.includes(step.id)).map(step => {
-        const statusKey = step.status === "ask" ? "ask"
-          : step.running ? (step.status === "fail" ? "fail" : "running")
-          : step.status;
-        const status = step.status === "ask" ? copy("等待你确认", "Waiting for you")
-          : step.running ? copy(step.status === "fail" ? "正在修正" : "进行中", step.status === "fail" ? "Correcting" : "In progress")
-          : { todo: copy("待开始", "Pending"), done: copy("已完成", "Done"), fail: copy("检查未通过", "Check failed") }[step.status];
-        const summary = details(step);
-        return <li key={step.id} aria-current={step.running || step.status === "ask" ? "step" : undefined}>
-          <div>
-            <span className="fp-step-name">{labels[step.id]}</span>
-            <span className={`fp-step-status is-${statusKey}`}>
-              <span className="fp-step-dot" aria-hidden="true" />
-              {status}
-            </span>
-          </div>
-          {summary && <small>{summary}</small>}
-        </li>;
-      })}</ul>
-    </li>)}</ol>}
-    {reviewPending && message !== "sent" && <form className="pr-fem-review" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    {waitingForAbaqus && <p role="status" className="fp-notice" data-testid="fem-waiting-abaqus">{copy("建模已完成，等待 Abaqus 求解", "Modeling complete — waiting for Abaqus solve")}</p>}
+    {(!reviewPending || message === "sent") && progressChecklist}
+    {reviewPending && message !== "sent" && <form className="pr-fem-review is-priority" onSubmit={event => { event.preventDefault(); void submit(); }}>
       <div className="fq-header">
         <div className="fq-header-title">
-          <h4>{copy("等待工程师确认", "Engineer Review Required")}</h4>
+          <h4>{copy(`等待您回答 ${totalCount} 个问题`, `${totalCount} ${totalCount === 1 ? "question" : "questions"} waiting for you`)}</h4>
         </div>
         <div className="fq-progress-meta" aria-live="polite">
           <span className={`fq-progress-pill ${allAnswered ? "is-complete" : ""}`}>
@@ -886,76 +910,7 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
       <button type="button" className="fd-btn is-primary" disabled={busy || offline || readOnly} onClick={() => void notifyAgain()}>{copy("重新通知建模助手", "Notify the assistant again")}</button>
     </div>}
     {message === "failed" && <p role="alert" className="fp-notice is-err">{copy("未能确认任务已继续。请根据最新问题重试，已记录的回答会保留。", "Could not confirm the run resumed. Use the latest questions to retry. Recorded answers are retained.")}</p>}
-    {taskName && connectorKey && /^sb-fem-[0-9a-f]{12}$/.test(taskName) && snapshot?.runId && (
-      <>
-        <FemStopA
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemStopB
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemCalibration
-          requestedBase={proposalBase}
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemSensitivity
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemCredibility
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemStopC
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          readOnly={readOnly}
-          onChanged={() => onRefresh?.()}
-        />
-        <FemTranslateCopy
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          runState={snapshot.state}
-          readOnly={readOnly}
-        />
-        <FemVersions
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId}
-          offline={offline}
-          onChanged={() => onRefresh?.()}
-          onContinueFromRound={(id) => setProposalBase({ id, at: Date.now() })}
-        />
-        <FemExtensions
-          key={JSON.stringify([taskName, snapshot.runId, connectorKey])}
-          projectName={projectName}
-          taskName={taskName}
-          connectorKey={connectorKey}
-          runId={snapshot.runId ?? undefined}
-          readOnly={readOnly}
-        />
-      </>
-    )}
+    {reviewPending && message !== "sent" && progressChecklist}
   </section>;
 }
 

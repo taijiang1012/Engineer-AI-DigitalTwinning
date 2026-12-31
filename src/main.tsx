@@ -14,6 +14,7 @@ import "./design/workbench.css";
 
 const ModelingWorkspace = lazy(() => import("./modeling/ModelingWorkspace"));
 const TaskWorkspace = lazy(() => import("./task/TaskWorkspace"));
+const FemTaskPage = lazy(() => import("./projects/FemTaskPage"));
 const Examples = lazy(() => import("./examples/Examples"));
 
 const Calibration = lazy(() => import("./calibration/CalibrationLab"));
@@ -39,6 +40,22 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/projects" element={<Projects />} />
+          <Route
+            path="/projects/:task"
+            element={
+              <Suspense fallback={<StateCard title={t("正在加载项目…")} />}>
+                <FemTaskPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/projects/:task/:stage"
+            element={
+              <Suspense fallback={<StateCard title={t("正在加载项目…")} />}>
+                <FemTaskPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/examples"
             element={

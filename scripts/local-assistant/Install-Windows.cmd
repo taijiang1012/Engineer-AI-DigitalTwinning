@@ -1,9 +1,7 @@
 @echo off
-cd /d "%~dp0"
-if exist "C:\VApps\Anaconda3\python.exe" (
-  "C:\VApps\Anaconda3\python.exe" install.py
-) else (
-  where py >nul 2>&1
-  if errorlevel 1 (python install.py) else (py -3 install.py)
-)
+setlocal DisableDelayedExpansion
+set "FEM_BUNDLE=%~dp0"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $env:FEM_BUNDLE 'bootstrap-windows.ps1')))) $env:FEM_BUNDLE; exit $LASTEXITCODE"
+set "RESULT=%errorlevel%"
 pause
+exit /b %RESULT%

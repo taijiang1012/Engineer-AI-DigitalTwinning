@@ -20,6 +20,15 @@
 .fsa-head h4 {
   margin: 0;
   font-size: 0.95rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fsa-head-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fp-muted);
 }
 
 .fsa-meta {
@@ -255,6 +264,20 @@
   color: var(--fp-ok);
 }
 
+.fsa-btn.is-deliver-quiet {
+  background: transparent;
+  border-color: var(--fp-line);
+  color: var(--fp-muted);
+  font-weight: 500;
+  font-size: 0.78rem;
+  padding: 5px 10px;
+}
+
+.fsa-btn.is-deliver-quiet:hover:not(:disabled) {
+  color: var(--fp-text);
+  border-color: var(--fp-line-strong);
+}
+
 .fsa-btn.is-ghost {
   background: transparent;
   border-color: transparent;
@@ -280,4 +303,38 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   color: var(--fp-body);
+}
+
+.fsa-summary-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  background: var(--fp-card);
+  font-size: 0.85rem;
+}
+
+.fsa-summary-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fsa-disclosure {
+  border: 1px solid var(--fp-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--fp-card-open);
+}
+
+.fsa-disclosure > summary {
+  cursor: pointer;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--fp-body);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }

@@ -11,7 +11,7 @@ export const connectorUrl = isPreview ? "http://127.0.0.1:8790" : "http://127.0.
 /** The connector only answers pages from this origin (ORIGIN in smartbridge_connector.py). */
 export const siteOrigin = "https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site";
 /** The connector build this page needs (BUILD in smartbridge_connector.py). */
-export const expectedBuild = "2026.12.30.2";
+export const expectedBuild = "2026.12.31.1";
 const pairingKey = "engineer-ai.local-pair.v1";
 
 export type AgentName = "claude" | "codex";
@@ -20,6 +20,23 @@ export type ConnectorInfo = { version: number; build?: string; features?: string
 export type ConnectorTools = { machine: string; python: string; abaqus: boolean; build?: string } & Record<AgentName, AgentStatus>;
 export type SelfTest = { agent: AgentName; ok: boolean; seconds: number; version: string; detail?: string };
 export type AbaqusTest = { frequencies: number[]; seconds: number };
+export type SetupComponentId = "python" | "pymupdf" | "bash" | "claude" | "plugin";
+export type SetupComponentState = "ready" | "installing" | "missing" | "failed" | "needs_file";
+export type SetupComponent = {
+  id: SetupComponentId;
+  state: SetupComponentState;
+  version: string | null;
+  detail: string | null;
+  repairable: boolean;
+};
+export type SetupStatus = {
+  running: boolean;
+  components: SetupComponent[];
+};
+export const setupComponentOrder: SetupComponentId[] = ["python", "pymupdf", "bash", "claude", "plugin"];
+export const macInstallCommand = `curl -fsSL ${siteOrigin}/abaqus/install-mac.sh | sh`;
+export const macDmgFile = "Enable-Modeling.dmg";
+export const windowsInstallerFile = "Enable-Modeling.cmd";
 
 export class ConnectorError extends Error {
   constructor(message: string, readonly status: number, readonly detail?: string, readonly errorZh?: string) { super(message); }
@@ -34,6 +51,10 @@ export interface ConnectorClient {
   info(): Promise<ConnectorInfo | null>;
   tools(key: string): Promise<ConnectorTools>;
   pair(): Promise<string>;
+  /** null when an older helper answers 404. */
+  setup?(key: string): Promise<SetupStatus | null>;
+  repairComponent?(key: string, id: SetupComponentId): Promise<SetupStatus>;
+  pickPluginFile?(key: string): Promise<SetupStatus>;
   login(key: string, agent: AgentName): Promise<void>;
   selfTest(key: string, agent: AgentName): Promise<SelfTest>;
   abaqusTest(key: string): Promise<AbaqusTest>;
@@ -81,6 +102,18 @@ export const browserConnector: ConnectorClient = {
     window.dispatchEvent(new Event("engineer-paired"));
     return secret;
   },
+  async setup(key) {
+    try {
+      return await call<SetupStatus>("/assistant/setup", { key, timeout: 30000 });
+    } catch (e) {
+      if (e instanceof ConnectorError && e.status === 404) return null;
+      throw e;
+    }
+  },
+  repairComponent: (key, id) =>
+    call<SetupStatus>("/assistant/setup/repair", { method: "POST", key, body: JSON.stringify({ id }), timeout: 30000 }),
+  pickPluginFile: (key) =>
+    call<SetupStatus>("/assistant/setup/plugin-file", { method: "POST", key, body: "{}", timeout: 180000 }),
   async login(key, agent) { await call("/assistant/" + agent + "/login", { method: "POST", key, timeout: 10000 }); },
   selfTest: (key, agent) => call<SelfTest>("/assistant/" + agent + "/selftest", { method: "POST", key, timeout: 170000 }),
   async abaqusTest(key) {
@@ -100,10 +133,18 @@ export function buildAtLeast(build: string | undefined, wanted: string) {
   return true;
 }
 
+export function detectSetupOs(platform: string, userAgent = ""): "mac" | "windows" | "other" {
+  const combined = `${platform} ${userAgent}`.toLowerCase();
+  if (/iphone|ipad|ipod|android|mobile|tablet/.test(combined)) return "other";
+  if (platform.toLowerCase().includes("win") || userAgent.toLowerCase().includes("windows")) return "windows";
+  if (platform.toLowerCase().includes("mac") || userAgent.toLowerCase().includes("macintosh")) return "mac";
+  return "other";
+}
+
 export function installerFor(platform: string) {
-  const p = platform.toLowerCase();
-  if (p.includes("win")) return { file: "Enable-Modeling.cmd", os: "windows" as const };
-  if (p.includes("mac")) return { file: "local-assistant.zip", os: "mac" as const };
+  const os = detectSetupOs(platform);
+  if (os === "windows") return { file: windowsInstallerFile, os: "windows" as const };
+  if (os === "mac") return { file: macDmgFile, os: "mac" as const, command: macInstallCommand };
   return null;
 }
 
