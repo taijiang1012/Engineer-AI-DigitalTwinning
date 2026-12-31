@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Archive, ArchiveRestore, Ellipsis, Trash2 } from "lucide-react";
 import { useLanguage } from "../design/Language";
 import type { BridgeType } from "./bridgeMetadata";
-import type { ProjectCard } from "./projectCards";
+import { FEM_STEP_LABELS, SOLVE_WITHOUT_ABAQUS, type ProjectCard } from "./projectCards";
 
 const profiles: Record<BridgeType, string> = {
   girder: "M3 19h66v5H3z M21 24v11h4V24 M47 24v11h4V24 M18 35h10m16 0h10",
@@ -38,6 +38,7 @@ type CardProps = {
   active: boolean;
   importing: boolean;
   paired: boolean;
+  noAbaqus?: boolean;
   onProgress: (questions: boolean) => void;
   onImport: () => void;
   onArchive: () => void;
@@ -109,7 +110,7 @@ function CardMenu({ card, onArchive, onDelete }: Pick<CardProps, "card" | "onArc
 }
 
 export default function ProjectCardView({
-  card, title, active, importing, paired, onProgress, onImport, onArchive, onDelete,
+  card, title, active, importing, paired, noAbaqus = false, onProgress, onImport, onArchive, onDelete,
 }: CardProps) {
   const { locale } = useLanguage();
   const copy = (zh: string, en: string) => locale === "en" ? en : zh;
@@ -129,8 +130,9 @@ export default function ProjectCardView({
     model_ready: copy("待导入", "Ready to import"),
     imported: copy("已导入", "Imported"),
   };
-  const stepHint = stage === "reading" && readingStep
-    ? copy(`第 ${readingStep.number} 步 ${readingStep.label[0]}`, `Step ${readingStep.number} · ${readingStep.label[1]}`)
+  const stepLabel = noAbaqus && readingStep?.label === FEM_STEP_LABELS.solve ? SOLVE_WITHOUT_ABAQUS : readingStep?.label;
+  const stepHint = stage === "reading" && readingStep && stepLabel
+    ? copy(`第 ${readingStep.number} 步 ${stepLabel[0]}`, `Step ${readingStep.number} · ${stepLabel[1]}`)
     : undefined;
   const updated = formatDate(card.updatedAt, locale === "en");
   const meta = [

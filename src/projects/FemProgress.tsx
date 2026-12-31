@@ -1,3 +1,4 @@
+import { SOLVE_WITHOUT_ABAQUS } from "./projectCards";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, FileText, ListFilter, PenLine, Pencil, Sparkles, MessageSquare, BookOpen, Link2, ArrowUp, ArrowDown, HelpCircle, ImagePlus } from "lucide-react";
 import { z } from "zod";
@@ -188,7 +189,7 @@ const deliveryReasons: Record<NonNullable<FemQuestionBatch["deliveryReason"]>, [
   submit_failed: ["回答已写入，但任务没有继续。请重新通知，回答不会重复。", "The answers were recorded, but the run did not continue. Notify again; answers are not repeated."],
 };
 
-export default function FemProgress({ snapshot, offline = false, onAnswer, title, emptyText, pdfUrl, taskName, projectName, connectorKey, inputFiles, onRefresh, onKillHost, readOnly = false, replayReasons = [], selectedRunId, onSelectRun, activeRunId }: {
+export default function FemProgress({ snapshot, offline = false, onAnswer, title, emptyText, pdfUrl, taskName, projectName, connectorKey, inputFiles, onRefresh, onKillHost, readOnly = false, replayReasons = [], noAbaqus = false, selectedRunId, onSelectRun, activeRunId }: {
   snapshot?: Snapshot; offline?: boolean;
   /** Sends the engineer's answers for this run; reject to show the retry message. */
   onAnswer: (runId: string | null, answers: FemAnswers) => Promise<void>;
@@ -208,6 +209,8 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
   onKillHost?: () => Promise<void> | void;
   readOnly?: boolean;
   replayReasons?: string[];
+  /** This computer has no Abaqus, so the solve step only prepares files. */
+  noAbaqus?: boolean;
   selectedRunId?: string | null;
   onSelectRun?: (runId: string) => void;
   activeRunId?: string | null;
@@ -446,7 +449,7 @@ export default function FemProgress({ snapshot, offline = false, onAnswer, title
   const labels = {
     inputs: copy("接收资料", "Receive source files"), read: copy("阅读图纸和说明", "Read drawings and description"),
     sheet: copy("整理构件与材料", "Compile components and materials"), check: copy("核查缺项与建模依据", "Check completeness and evidence"),
-    build: copy("生成和组装有限元模型", "Build and assemble the FE model"), solve: copy("运行 Abaqus", "Run Abaqus"),
+    build: copy("生成和组装有限元模型", "Build and assemble the FE model"), solve: noAbaqus ? copy(...SOLVE_WITHOUT_ABAQUS) : copy("运行 Abaqus", "Run Abaqus"),
     verify: copy("对照资料检查模型", "Verify the model against the sources"), review: copy("工程师审核", "Engineer review"),
   };
   const groups = [

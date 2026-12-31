@@ -337,6 +337,7 @@ export default function Projects() {
       active={activeTaskName === card.taskName}
       importing={importingKey === card.key}
       paired={connector.paired}
+      noAbaqus={Boolean(connector.env && !connector.env.abaqus)}
       onProgress={(questions) => {
         if (!card.taskName) return;
         setActiveTaskName(card.taskName);
@@ -541,6 +542,7 @@ export default function Projects() {
                   emptyText={t("任务已创建，等待本机 Claude Code 开始。")}
                   readOnly={effectiveReadOnly}
                   replayReasons={replayReasons}
+                  noAbaqus={missingAbaqus && !viewingHistorical}
                   activeRunId={activeRunId}
                   selectedRunId={viewedRunId ?? activeRunId}
                   onSelectRun={(id) => {

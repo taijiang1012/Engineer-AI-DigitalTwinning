@@ -29,6 +29,10 @@ export const FEM_STEP_LABELS: Record<(typeof FEM_STEP_ORDER)[number], readonly [
   review: ["工程师审核", "Engineer review"],
 };
 
+/** The solve step on a computer without Abaqus: input files are prepared, nothing is solved. */
+export const SOLVE_WITHOUT_ABAQUS: readonly [string, string] =
+  ["准备求解文件（本机无 Abaqus，不会求解）", "Prepare solve files (no Abaqus here, nothing is solved)"];
+
 export type LiveTaskData = {
   snapshot?: FemProgressSnapshot;
   offline?: boolean;
