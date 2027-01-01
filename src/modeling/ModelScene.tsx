@@ -1129,7 +1129,7 @@ export default function ModelScene({
   const [rotation, setRotation] = useState(0);
   const [viewPreset, setViewPreset] = useState<ViewPreset>("default");
   const [presetToken, setPresetToken] = useState(0);
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(() => window.innerWidth >= 640);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clearedFocusKey, setClearedFocusKey] = useState<string | null>(null);
   const [sceneBounds, setSceneBounds] = useState<SceneBoundsInfo | null>(null);
