@@ -16,9 +16,9 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT / ".verify" / "dist-tmp"
 SHOT_DIR = ROOT / ".verify" / "setup-shots"
-SITE_ORIGIN = "https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site"
+SITE_ORIGIN = "https://smartbridge-uiuc.thankfulolive16.chatgpt.site"
 HELPER_ORIGIN = "http://127.0.0.1:8789"
-BUILD = "2026.12.31.1"
+BUILD = "2026.12.31.2"
 
 MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 WIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"

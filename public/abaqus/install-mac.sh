@@ -17,7 +17,7 @@ main() {
         x86_64) arch=x86_64; sha=07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45 ;;
         *) fail 'Unsupported Mac / 不支持此 Mac' ;;
     esac
-    site=https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site
+    site=https://smartbridge-uiuc.thankfulolive16.chatgpt.site
     protocol='=https'
     archive=
     if [ "${SMARTBRIDGE_TEST_NO_STARTUP:-}" = 1 ] && [ -n "${SMARTBRIDGE_TEST_PORT:-}" ]; then

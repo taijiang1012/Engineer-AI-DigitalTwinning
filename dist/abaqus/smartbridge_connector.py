@@ -31,7 +31,7 @@ import urllib.parse
 import uuid
 import zipfile
 
-ORIGIN = "https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site"
+ORIGIN = "https://smartbridge-uiuc.thankfulolive16.chatgpt.site"
 ADDRESS = ("127.0.0.1", 8789)
 # Local preview helper (--assistant --preview): a separate port, origin and pairing so a development
 # page can never use the browser pairing or port of the deployed site.
@@ -717,7 +717,7 @@ def start_agent_login(name):
 
 # Build of this connector. The setup page compares it with the build it expects and asks
 # the user to re-run the installer when the running connector is older.
-BUILD = "2026.12.31.1"
+BUILD = "2026.12.31.2"
 FEATURES = ["selftest", "claude-turn", "fem", "modal-loop", "fem-intake"]
 AGENT_LOCKS = {"claude": threading.Lock(), "codex": threading.Lock()}
 MAX_TURN_BYTES = 16 * 1024 * 1024

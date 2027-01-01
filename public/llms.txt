@@ -4,8 +4,8 @@ A bilingual bridge modeling workspace. Users can review structural inputs, follo
 
 这是一个中英文桥梁建模工作台，可用于审阅结构参数、跟踪建模与分析进度，以及查看结果。
 
-- Website: https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/
-- Projects (interactive, requires JavaScript): https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/projects
-- Overview (interactive, requires JavaScript): https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/overview
+- Website: https://smartbridge-uiuc.thankfulolive16.chatgpt.site/
+- Projects (interactive, requires JavaScript): https://smartbridge-uiuc.thankfulolive16.chatgpt.site/#/projects
+- Overview (interactive, requires JavaScript): https://smartbridge-uiuc.thankfulolive16.chatgpt.site/#/overview
 
 This public guide describes the website. Individual users' uploaded drawings, local Abaqus sessions and job results are outside the scope of this guide.

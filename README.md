@@ -2,7 +2,7 @@
 
 A human-in-the-loop workspace for building and checking bridge models with AI help. The AI can extract parameters and propose edits, but an engineer decides what goes into the model, and every decision stays traceable.
 
-**Live demo:** https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/ (English or Chinese, follows your browser)
+**Live demo:** https://smartbridge-uiuc.thankfulolive16.chatgpt.site/ (English or Chinese, follows your browser)
 
 ![Task workspace: component inspector, model view and input checks](docs/screenshots/task-workspace.png)
 
@@ -95,7 +95,7 @@ A task runs in stages and stops three times for the engineer: **Stop A** (is the
 
 ## Iterative modal calibration
 
-Open [Modal calibration](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/calibration) directly, or use the Calibration view in a saved Co-Build version. Calibration trials have their own R0, R1, … history. The selected INP supplies the full bridge model. A two-dimensional static snapshot only identifies the workbench version.
+Open [Modal calibration](https://smartbridge-uiuc.thankfulolive16.chatgpt.site/#/calibration) directly, or use the Calibration view in a saved Co-Build version. Calibration trials have their own R0, R1, … history. The selected INP supplies the full bridge model. A two-dimensional static snapshot only identifies the workbench version.
 
 1. On the solver computer, pair the assistant (build 2026.12.4 or later). Select a trusted, self-contained INP with a frequency step, displacement field output and simple isotropic elastic properties. Place `sensor_mapping.json` and optionally `measured.json` beside the deck. You can also use project measurements or import a measurement file on the page.
 2. Review node labels, displacement components, left/right pairs, input units and material bounds. Approve R0. The connector runs Abaqus, reads the ODB, and tries to save a CAE alongside the trial INP. A missing CAE is reported separately.
@@ -107,8 +107,8 @@ The synthetic demo solves two coupled spring chains independently of Abaqus. `np
 
 ### AI and Abaqus on different computers
 
-1. On the computer signed into Codex or Claude Code, open [Provide AI advice](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/#/advisor). Pair the local assistant if needed. Choose the AI and allow a single pairing. Keep this page open and the computer awake.
-2. On the solver PC, use the existing assistant or extract the [portable Windows solver](https://smartbridge-michigan-lab.thankfulolive16.chatgpt.site/abaqus/Start-Solver.zip) and run `Start-Solver.cmd`. The portable launcher requires Python 3.9+ and a working Abaqus installation. It registers no login service. Close it after all jobs have finished. The solver saves its pairing digest in the local user profile and jobs in the extracted folder under `results`.
+1. On the computer signed into Codex or Claude Code, open [Provide AI advice](https://smartbridge-uiuc.thankfulolive16.chatgpt.site/#/advisor). Pair the local assistant if needed. Choose the AI and allow a single pairing. Keep this page open and the computer awake.
+2. On the solver PC, use the existing assistant or extract the [portable Windows solver](https://smartbridge-uiuc.thankfulolive16.chatgpt.site/abaqus/Start-Solver.zip) and run `Start-Solver.cmd`. The portable launcher requires Python 3.9+ and a working Abaqus installation. It registers no login service. Close it after all jobs have finished. The solver saves its pairing digest in the local user profile and jobs in the extracted folder under `results`.
 3. In Modal calibration, pair the local assistant, choose **Connect AI on another computer**, and paste the one-time code within ten minutes. Verify the remote advisor selection. Approval and artifacts stay on the solver PC. A synthetic trial is available without Abaqus. Reconnect with a fresh code after reloading, an interruption, eight requests or one hour.
 
 The two browsers encrypt normalized numerical evidence and advice with a fresh AES-GCM key. The advisor sees six error/MAC pairs per round, normalized factors, language, baseline index and a synthetic flag. It cannot submit jobs. The relay stores at most one encrypted message per session. Acknowledgment clears the message, closing removes the session, and expired records are inaccessible and purged on subsequent session creation. Pair only your own devices. Only start a session if the project permits sharing these numerical summaries with your AI provider.
