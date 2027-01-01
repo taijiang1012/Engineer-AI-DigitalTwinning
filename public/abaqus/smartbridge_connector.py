@@ -21804,6 +21804,10 @@ class Handler(BaseHTTPRequestHandler):
         elif body is not None:
             self.wfile.write(payload)
 
+    def log_message(self, *args):
+        if not ASSISTANT:  # the page polls the assistant all day; its log keeps errors only
+            super().log_message(*args)
+
     def allowed_origin(self):
         return (self.headers.get("Host") == "%s:%d" % ADDRESS
                 and self.headers.get("Origin") == ORIGIN)
@@ -23203,6 +23207,11 @@ if __name__ == "__main__":
     ASSISTANT = args.assistant
     if ASSISTANT:
         ASSISTANT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # pythonw.exe has no standard streams: anything written to them, even by the library, would raise.
+        if sys.stdout is None:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = open(ASSISTANT_DIR / "assistant.log", "w", encoding="utf-8", errors="replace", buffering=1)
         enable_setup()
     if args.recover_job:
         try:

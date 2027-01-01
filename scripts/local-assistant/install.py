@@ -105,6 +105,9 @@ def stop_running():
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")  # a legacy code page cannot print every message
     if not WIN and sys.platform != "darwin":
         sys.exit("Windows and macOS are supported.")
     if "--remove" in sys.argv:

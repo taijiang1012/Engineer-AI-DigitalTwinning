@@ -29,7 +29,10 @@ jobs:
             [void][IO.Directory]::CreateDirectory($folder)
             Copy-Item public\abaqus\Enable-Modeling.cmd $folder
             $cmd = Join-Path $folder 'Enable-Modeling.cmd'
-            $run = Start-Process $env:ComSpec -ArgumentList "/d /c `"`"$cmd`" < NUL`"" -NoNewWindow -PassThru -Wait
+            $run = Start-Process $env:ComSpec -ArgumentList "/d /c `"`"$cmd`" < NUL`"" -NoNewWindow -PassThru
+            $null = $run.Handle
+            # Not -Wait: that would also wait for the assistant, which keeps running.
+            if (!$run.WaitForExit(900000)) { throw 'The installer did not finish in 15 minutes.' }
             Write-Host "Installer exit code $($run.ExitCode)"
             $root = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning'
             # Pair as a browser would after the person clicks Allow (no one can click on this machine).
@@ -50,5 +53,7 @@ jobs:
             if ($run.ExitCode -or $setup.running -or $bad.Count) { throw "Not ready: $($bad.id -join ', ')" }
             if ($fem.claude -ne 'signedOut') { throw "Claude Code sign-in state: $($fem.claude)" }
           } finally {
+            $log = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning\assistant.log'
+            if (Test-Path $log) { Write-Host '--- assistant.log'; Get-Content $log -Tail 40 | Write-Host }
             Rename-Item 'C:\Program Files\Git-hidden' 'Git'
           }
