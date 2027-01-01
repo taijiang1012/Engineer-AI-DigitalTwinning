@@ -29,11 +29,26 @@ jobs:
             [void][IO.Directory]::CreateDirectory($folder)
             Copy-Item public\abaqus\Enable-Modeling.cmd $folder
             $cmd = Join-Path $folder 'Enable-Modeling.cmd'
-            $run = Start-Process $env:ComSpec -ArgumentList "/d /c `"`"$cmd`" < NUL`"" -NoNewWindow -PassThru
-            $null = $run.Handle
-            # Not -Wait: that would also wait for the assistant, which keeps running.
-            if (!$run.WaitForExit(900000)) { throw 'The installer did not finish in 15 minutes.' }
-            Write-Host "Installer exit code $($run.ExitCode)"
+            function Install {
+              $run = Start-Process $env:ComSpec -ArgumentList "/d /c `"`"$cmd`" < NUL`"" -NoNewWindow -PassThru
+              $null = $run.Handle
+              # Not -Wait: that would also wait for the assistant, which keeps running.
+              if (!$run.WaitForExit(900000)) { throw 'The installer did not finish in 15 minutes.' }
+              return $run.ExitCode
+            }
+            $code = Install
+            Write-Host "First install: exit code $code"
+            # An older helper that holds the port but cannot answer must be replaced, not left in the way.
+            $root = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning'
+            $script = Join-Path $root 'smartbridge_connector.py'
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'pythonw.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            [IO.File]::WriteAllText($script, "import socket, time`ns = socket.socket()`ns.bind(('127.0.0.1', 8789))`ns.listen()`ntime.sleep(3600)`n")
+            $pythonw = Get-ChildItem (Join-Path $root 'python') -Recurse -Filter pythonw.exe | Select-Object -First 1 -ExpandProperty FullName
+            $old = Start-Process $pythonw -ArgumentList "`"$script`" --assistant" -PassThru
+            Start-Sleep 3
+            $code = Install
+            if (!$old.HasExited) { throw 'The broken older helper was left running.' }
+            Write-Host "Installer exit code $code"
             $root = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning'
             # Pair as a browser would after the person clicks Allow (no one can click on this machine).
             $key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
@@ -50,8 +65,23 @@ jobs:
             $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Engineer-AI-DigitalTwinning.lnk'
             if (!(Test-Path $lnk)) { throw 'The assistant is not registered to start with Windows.' }
             $bad = @($setup.components | Where-Object { $_.state -ne 'ready' })
-            if ($run.ExitCode -or $setup.running -or $bad.Count) { throw "Not ready: $($bad.id -join ', ')" }
+            if ($code -or $setup.running -or $bad.Count) { throw "Not ready: $($bad.id -join ', ')" }
             if ($fem.claude -ne 'signedOut') { throw "Claude Code sign-in state: $($fem.claude)" }
+            # Start the plugin's own task page, its session hook and the PDF reader with the installed tools.
+            $task = Join-Path $env:USERPROFILE 'SmartBridge-FEM\ci-check'
+            [void][IO.Directory]::CreateDirectory("$task\inputs")
+            [IO.File]::WriteAllText("$task\inputs\note.txt", 'Simply supported steel beam, span 10 m.')
+            $open = Invoke-RestMethod "$api/fem/tasks/open" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"ci-check"}' -TimeoutSec 120
+            $page = Invoke-RestMethod "http://127.0.0.1:$($open.port)/api/host" -TimeoutSec 30
+            $page | ConvertTo-Json -Depth 4 | Write-Host
+            if (!$page.claude) { throw 'The task page did not find Claude Code.' }
+            $env:FEM_PYTHON = $fem.python; $env:CLAUDE_PLUGIN_ROOT = $fem.plugin.Replace('\', '/')
+            Push-Location $task
+            '{}' | & "$root\git\bin\bash.exe" "$env:CLAUDE_PLUGIN_ROOT/hooks/session_start.sh" | Select-Object -First 12 | Write-Host
+            if ($LASTEXITCODE) { throw 'The session hook failed.' }
+            Pop-Location
+            & $fem.python -I -c "import fitz; d = fitz.open(); d.new_page().insert_text((72, 72), 'L = 10 m'); assert 'L = 10 m' in fitz.open('pdf', d.tobytes())[0].get_text(); print('PDF ok')"
+            if ($LASTEXITCODE) { throw 'The PDF reader failed.' }
           } finally {
             $log = Join-Path $env:LOCALAPPDATA 'Engineer-AI-DigitalTwinning\assistant.log'
             if (Test-Path $log) { Write-Host '--- assistant.log'; Get-Content $log -Tail 40 | Write-Host }

@@ -14,6 +14,7 @@ async function collect(dir, prefix) {
     if (entry.name === '__pycache__' || entry.name.endsWith('.pyc')) continue;
     const path = join(dir, entry.name);
     const url = prefix + '/' + entry.name;
+    if (url === '/server') continue; // this script's own output
     if (entry.isDirectory()) await collect(path, url);
     else assets[url] = [types[extname(path)] ?? 'application/octet-stream', (await readFile(path)).toString('base64')];
   }

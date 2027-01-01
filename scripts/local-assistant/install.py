@@ -127,6 +127,8 @@ def main():
             sys.exit("A newer assistant is already installed. / 已安装更新版本。")
         if build != bundled_build():
             stop_running()
+    elif not connector.TEST_MODE:
+        stop_running()  # an older helper may hold the port without being able to answer
     if (payload / "plugin-source.json").is_file():
         shutil.copyfile(payload / "plugin-source.json", root / "plugin-source.json")
     setup_components.SOURCE = root / "plugin-source.json"
